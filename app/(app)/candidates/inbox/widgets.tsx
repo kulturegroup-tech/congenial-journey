@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, UploadCloud } from "lucide-react";
-import { Button } from "@/components/form";
+import Link from "@/components/fast-link";
+import { Button, Input, Textarea } from "@/components/form";
 import { useToast } from "@/components/toast";
 import { navigateTo } from "@/components/nav-progress";
 import { createClient } from "@/lib/supabase/client";
-import { addToInbox, attachInboxCv, discardInboxCv, restoreInboxCv } from "./actions";
+import { ago, formatPqe } from "@/lib/format";
+import { htmlToText, ownerProfileUrl, profileUrl } from "@/lib/linkedin";
+import { addPastedProfile, addToInbox, attachInboxCv, checkProfile, discardInboxCv, restoreInboxCv, type ProfileCheck } from "./actions";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const AT_ONCE = 3; // CVs read side by side; more only hits the Claude account's rate limit
@@ -253,7 +256,20 @@ export function DiscardButton({ id, name }: { id: string; name: string }) {
 }
 
 /** The CV is someone we already have: file it on their profile instead of creating a new person. */
-export function AttachInstead({ inboxId, candidateId, name, variant = "secondary" }: { inboxId: string; candidateId: string; name?: string | null; variant?: "secondary" | "outline" }) {
+export function AttachInstead({
+  inboxId,
+  candidateId,
+  name,
+  variant = "secondary",
+  linkedin = false,
+}: {
+  inboxId: string;
+  candidateId: string;
+  name?: string | null;
+  variant?: "secondary" | "outline";
+  /** A LinkedIn profile, not a CV: it updates them, and isn't filed. */
+  linkedin?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const router = useRouter();
@@ -275,18 +291,28 @@ export function AttachInstead({ inboxId, candidateId, name, variant = "secondary
           navigateTo(router, `/candidates/${candidateId}`);
         }}
       >
-        {busy ? "Attaching…" : name ? `Add this CV to ${name.split(" ")[0]}` : "Add this CV to them instead"}
+        {busy
+          ? linkedin
+            ? "Updating…"
+            : "Attaching…"
+          : linkedin
+            ? `This is ${name ? name.split(" ")[0] : "them"}: update them`
+            : name
+              ? `Add this CV to ${name.split(" ")[0]}`
+              : "Add this CV to them instead"}
       </Button>
       {err ? <span className="text-[12px] text-danger">{err}</span> : null}
     </span>
   );
 }
 
-/** The CV itself beside the form, so every detail can be checked against it. */
+/** The CV (or the LinkedIn profile someone pasted) beside the form, so every detail can be checked against it. */
 export function CvPreview({ path, fileName }: { path: string; fileName: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const isPdf = /\.pdf$/i.test(fileName);
+  const isText = /\.txt$/i.test(fileName);
 
   useEffect(() => {
     let objectUrl: string | null = null;
@@ -294,9 +320,14 @@ export function CvPreview({ path, fileName }: { path: string; fileName: string }
     createClient()
       .storage.from("candidate-files")
       .download(path)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (!live) return;
-        if (error || !data) return setErr("Couldn't open the CV.");
+        if (error || !data) return setErr(isText ? "Couldn't open what was pasted." : "Couldn't open the CV.");
+        if (isText) {
+          const t = await data.text();
+          if (live) setText(t);
+          return;
+        }
         objectUrl = URL.createObjectURL(isPdf ? new Blob([data], { type: "application/pdf" }) : data);
         setUrl(objectUrl);
       });
@@ -304,9 +335,18 @@ export function CvPreview({ path, fileName }: { path: string; fileName: string }
       live = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [path, isPdf]);
+  }, [path, isPdf, isText]);
 
   if (err) return <p className="text-[13px] text-danger">{err}</p>;
+  if (isText)
+    return text == null ? (
+      <div className="h-full min-h-[24rem] animate-pulse rounded-2xl bg-line/50" />
+    ) : (
+      <div className="h-full min-h-[24rem] overflow-y-auto rounded-2xl bg-surface p-5 ring-1 ring-line">
+        <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-muted">Pasted from LinkedIn</p>
+        <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed">{text}</pre>
+      </div>
+    );
   if (!url) return <div className="h-full min-h-[24rem] animate-pulse rounded-2xl bg-line/50" />;
   if (isPdf) return <iframe src={url} title={`CV: ${fileName}`} className="h-full min-h-[24rem] w-full rounded-2xl bg-white" />;
   return (
@@ -316,5 +356,211 @@ export function CvPreview({ path, fileName }: { path: string; fileName: string }
         Download {fileName}
       </a>
     </div>
+  );
+}
+
+/**
+ * From LinkedIn: a person brings the profile in; Covaro never opens LinkedIn itself. Three ways, all
+ * ending on the usual check-and-add page: the profile's address alone (is this person already here?),
+ * LinkedIn's own Save to PDF dropped in, or the page copied and pasted. The Covaro Clipper extension
+ * opens this with ?from=<profile address> (and &pdf=<file name> once a Save to PDF has downloaded).
+ */
+export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: string; team: Record<string, string> }) {
+  const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState(from ?? "");
+  const [check, setCheck] = useState<ProfileCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [paste, setPaste] = useState("");
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function runCheck(raw: string) {
+    setErr(null);
+    if (!raw.trim()) return setCheck(null);
+    setChecking(true);
+    const r = await checkProfile(raw);
+    setChecking(false);
+    if (r.error) return setErr(r.error);
+    setCheck(r.check ?? null);
+    if (r.check) setUrl(r.check.url);
+  }
+
+  // Opened from the extension on someone's profile: answer "already here?" straight away.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (from && !asked.current) {
+      asked.current = true;
+      void runCheck(from);
+    }
+  }, [from]);
+
+  /** Read it, then straight to the check-and-add page. */
+  async function readAndOpen(id: string) {
+    setBusy("Reading the profile…");
+    const r = await readOne(id);
+    if (r.error) {
+      setBusy(null);
+      setErr(`${r.error} It's in the inbox below; you can add them by hand from there.`);
+      router.refresh();
+      return;
+    }
+    navigateTo(router, `/candidates/new?inbox=${id}`);
+  }
+
+  async function takePdf(file: File | undefined) {
+    setErr(null);
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name)) return setErr("LinkedIn's Save to PDF gives a PDF: drop that file here.");
+    if (file.size > MAX_BYTES) return setErr("That file is over 10 MB.");
+    setBusy("Uploading…");
+    const path = `inbox/${crypto.randomUUID()}.pdf`;
+    const { error } = await createClient().storage.from("candidate-files").upload(path, file, { contentType: "application/pdf" });
+    if (error) {
+      setBusy(null);
+      return setErr("Upload failed. Check the internet and try again.");
+    }
+    const added = await addToInbox([{ path, name: file.name, mime: "application/pdf" }], { source: "linkedin_pdf", profileUrl: profileUrl(url) });
+    const id = added.ids?.[0];
+    if (added.error || !id) {
+      setBusy(null);
+      return setErr(added.error ?? "Couldn't add it to the inbox.");
+    }
+    await readAndOpen(id);
+  }
+
+  async function takePaste() {
+    setErr(null);
+    setBusy("Saving what you pasted…");
+    const r = await addPastedProfile({ text: paste, profileUrl: profileUrl(url) });
+    if (r.error || !r.id) {
+      setBusy(null);
+      return setErr(r.error ?? "Couldn't keep what you pasted.");
+    }
+    await readAndOpen(r.id);
+  }
+
+  const m = check?.match;
+  return (
+    <section className="rounded-3xl bg-surface p-5 ring-1 ring-line">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[16.5px] font-semibold">From LinkedIn</h2>
+        <p className="text-[12.5px] text-muted">Covaro never opens LinkedIn. You bring the profile in; AI reads it; you check and add.</p>
+      </div>
+
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runCheck(url);
+        }}
+      >
+        <Input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="Their LinkedIn address: linkedin.com/in/…"
+          className="min-w-[18rem] flex-1"
+          aria-label="LinkedIn profile address"
+        />
+        <Button type="submit" size="sm" variant="secondary" disabled={checking || !url.trim()}>
+          {checking ? "Checking…" : "Already in Covaro?"}
+        </Button>
+      </form>
+      {check ? (
+        m ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-clay/60 px-4 py-2.5 text-[13.5px]">
+            <span>
+              Already in Covaro:{" "}
+              <Link href={`/candidates/${m.id}`} className="font-semibold hover:text-accent">
+                {m.full_name}
+              </Link>
+              <span className="text-muted">
+                {" · "}
+                {[
+                  m.current_firm,
+                  m.pqe_today != null ? formatPqe(m.pqe_today) : null,
+                  m.owner_id ? `owner ${team[m.owner_id] ?? "—"}` : null,
+                  m.last_called_at ? `last call ${ago(m.last_called_at)}` : "no call yet",
+                  m.in_play ? `on ${m.in_play} mandate${m.in_play === 1 ? "" : "s"}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+            <span className="text-[12.5px] text-muted">A PDF or paste below updates them instead of adding them twice.</span>
+          </div>
+        ) : (
+          <p className="mt-2.5 rounded-2xl bg-accent-soft px-4 py-2.5 text-[13.5px]">Not in Covaro yet. Bring the profile in below and AI fills in the rest.</p>
+        )
+      ) : null}
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            void takePdf(e.dataTransfer.files[0]);
+          }}
+          className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-5 py-6 text-center transition-colors ${over || pdf ? "border-accent bg-accent-soft/60" : "border-line bg-side/50"}`}
+        >
+          <p className="text-[14px] font-medium">{pdf ? `Drop ${pdf} here` : "Drop their LinkedIn PDF"}</p>
+          <p className="text-[12.5px] text-muted">
+            {pdf ? "It's in Chrome's downloads: drag it in from there." : "On their profile: More (or Resources), then Save to PDF. LinkedIn allows 100 a month."}
+          </p>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              void takePdf(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => fileInput.current?.click()}>
+            Choose the PDF
+          </Button>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Textarea
+            value={paste}
+            rows={5}
+            onChange={(e) => setPaste(e.target.value)}
+            onPaste={(e) => {
+              // The copied page also carries its links: they tell us whose profile it is.
+              const html = e.clipboardData.getData("text/html");
+              const plain = e.clipboardData.getData("text/plain");
+              if (!plain && html) {
+                e.preventDefault();
+                setPaste(htmlToText(html));
+              }
+              const owner = ownerProfileUrl(html || plain);
+              if (owner && !profileUrl(url)) {
+                setUrl(owner);
+                void runCheck(owner);
+              }
+            }}
+            placeholder="…or paste the profile: on their LinkedIn page select everything (Ctrl or Cmd + A), copy, and paste here."
+            aria-label="Pasted LinkedIn profile"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] text-muted">{paste ? `${paste.length.toLocaleString("en-IN")} characters` : ""}</span>
+            <Button size="sm" variant="primary" disabled={!!busy || paste.trim().length < 200} onClick={() => void takePaste()}>
+              Read it
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {busy ? <p className="mt-3 text-[13px] text-accent">{busy}</p> : null}
+      {err ? <p className="mt-3 text-[13px] text-danger">{err}</p> : null}
+    </section>
   );
 }

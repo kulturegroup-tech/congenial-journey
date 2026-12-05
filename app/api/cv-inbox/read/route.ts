@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { cvReaderKeySet, readCv, CV_MODEL } from "@/lib/ai/cv-reader";
+import { cvReaderKeySet, readCv, CV_MODEL, type InboxSource } from "@/lib/ai/cv-reader";
 import { getPracticeAreas } from "@/lib/data/options";
 import { formatDate } from "@/lib/format";
 import type { Json } from "@/lib/database.types";
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   const [{ data: settings }, { data: row }] = await Promise.all([
     supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle(),
-    supabase.from("cv_inbox").select("id, file_path, file_name, mime_type, status, updated_at").eq("id", id).maybeSingle(),
+    supabase.from("cv_inbox").select("id, file_path, file_name, mime_type, status, updated_at, source, profile_url").eq("id", id).maybeSingle(),
   ]);
   if (!row) return NextResponse.json({ error: "That CV isn't in the inbox." }, { status: 404 });
   if (!settings?.ai_cv_reading) return NextResponse.json({ error: "Reading CVs with AI is switched off. An admin can turn it on in Settings." }, { status: 409 });
@@ -49,10 +49,12 @@ export async function POST(request: NextRequest) {
   if (dl || !blob) return fail("Couldn't open the uploaded file. Upload it again.");
 
   const practices = (await getPracticeAreas()).map((p) => p.name);
-  const result = await readCv({ bytes: await blob.arrayBuffer(), fileName: row.file_name, mime: row.mime_type }, practices, formatDate(new Date()));
+  const source = (row.source ?? "upload") as InboxSource;
+  const result = await readCv({ bytes: await blob.arrayBuffer(), fileName: row.file_name, mime: row.mime_type }, practices, formatDate(new Date()), source);
   if ("error" in result) return fail(result.error);
 
-  const extracted = { ...result.extract, model: CV_MODEL, read_at: new Date().toISOString() };
+  // The address the person came from beats whatever the AI found on the page.
+  const extracted = { ...result.extract, linkedin_url: row.profile_url ?? result.extract.linkedin_url, model: CV_MODEL, read_at: new Date().toISOString() };
   const { error } = await supabase
     .from("cv_inbox")
     .update({ status: "ready", extracted: extracted as unknown as Json, error: null })

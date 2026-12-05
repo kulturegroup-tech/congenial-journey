@@ -6,7 +6,8 @@ import { Card, Empty, Page, PageHeader, TableSkeleton, Tile, TileRow } from "@/c
 import { createClient } from "@/lib/supabase/server";
 import { getFirmNames, getPracticeAreas, getTeam } from "@/lib/data/options";
 import { cvNotes, pqeFromMonth, type CvExtract } from "@/lib/cv-extract";
-import { formatDate, formatPqe } from "@/lib/format";
+import { isLinkedinSource } from "@/lib/cv-inbox";
+import { formatDate, formatPqe, formatPqeRange } from "@/lib/format";
 import { CandidateForm, type CandidateValues } from "../candidate-form";
 import { AttachInstead, CvPreview } from "../inbox/widgets";
 
@@ -74,10 +75,29 @@ async function findMatches(supabase: Awaited<ReturnType<typeof createClient>>, x
     .sort((a, b) => Number(b.on.some((w) => w !== "similar name")) - Number(a.on.some((w) => w !== "similar name")));
 }
 
+type Fit = { mandate_id: string; title: string; client: string; city: string | null; pqe_min: number | null; pqe_max: number | null; reasons: string[] };
+
+/**
+ * Open roles this person fits, from what was read (nobody is saved yet): the database's own rules,
+ * the re-engagement ones turned around. Nothing to show, or a database without them yet: nothing.
+ */
+async function openRolesThatFit(supabase: Awaited<ReturnType<typeof createClient>>, x: Partial<CvExtract>): Promise<Fit[]> {
+  if (!x.practice_areas?.length) return [];
+  const firm = x.current_firm ? (await supabase.rpc("resolve_firm", { p_name: x.current_firm, p_create: false })).data : null;
+  const { data, error } = await supabase.rpc("mandates_that_fit", {
+    p_practice_areas: x.practice_areas,
+    p_practice_start: x.qualified_on ? `${x.qualified_on}-01` : null,
+    p_city: x.current_city ?? null,
+    p_current_firm_id: firm ?? null,
+    p_limit: 6,
+  });
+  return error ? [] : (data ?? []);
+}
+
 async function FromInbox({ id }: { id: string }) {
   const supabase = await createClient();
   const [{ data: row }, practices, firms, team] = await Promise.all([
-    supabase.from("cv_inbox").select("id, file_path, file_name, status, extracted, candidate_id, updated_at").eq("id", id).maybeSingle(),
+    supabase.from("cv_inbox").select("id, file_path, file_name, status, extracted, candidate_id, updated_at, source, profile_url").eq("id", id).maybeSingle(),
     getPracticeAreas(),
     getFirmNames(),
     getTeam(),
@@ -97,10 +117,12 @@ async function FromInbox({ id }: { id: string }) {
     );
 
   const x = (row.extracted ?? null) as (Partial<CvExtract> & { read_at?: string }) | null;
+  // A LinkedIn profile someone brought in: never filed as their CV, and they came from LinkedIn.
+  const linkedin = isLinkedinSource(row.source);
   const values: CandidateValues = x
     ? {
         full_name: x.full_name ?? "",
-        linkedin_url: x.linkedin_url ?? null,
+        linkedin_url: row.profile_url ?? x.linkedin_url ?? null,
         current_firm: x.current_firm ?? null,
         designation: x.designation ?? null,
         practice_areas: x.practice_areas ?? [],
@@ -111,17 +133,27 @@ async function FromInbox({ id }: { id: string }) {
         emails: (x.emails ?? []).join(", "),
         highlights: (x.highlights ?? []).join("\n"),
         notes: cvNotes({ education: [], work_history: [], ...x } as CvExtract, formatDate(x.read_at ?? row.updated_at)),
-        source: "inbound",
+        source: linkedin ? "linkedin_outreach" : "inbound",
       }
-    : { source: "inbound" };
-  const matches = x ? await findMatches(supabase, x) : [];
+    : { source: linkedin ? "linkedin_outreach" : "inbound", linkedin_url: row.profile_url ?? null };
+  const [matches, fits] = x ? await Promise.all([findMatches(supabase, x), openRolesThatFit(supabase, x)]) : [[], []];
   const strong = matches.some((m) => m.on.some((w) => w !== "similar name"));
+  const what = linkedin ? "profile" : "CV";
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]">
       <div className="min-w-0 space-y-5">
         <Card className="bg-accent-soft px-5 py-3.5 text-[13.5px] text-accent">
-          {x ? (
+          {linkedin ? (
+            x ? (
+              <>
+                Read from their <b>LinkedIn profile</b> by AI. Check each detail against it and fix anything it got wrong. A LinkedIn profile isn&apos;t their CV, so it
+                isn&apos;t filed on their profile: ask them for their CV before sharing it with a client.
+              </>
+            ) : (
+              <>Their LinkedIn profile couldn&apos;t be read, so fill in the details from it. It isn&apos;t filed as their CV.</>
+            )
+          ) : x ? (
             <>
               Read from <b>{row.file_name}</b> by AI. Check each detail against the CV and fix anything it got wrong. Adding the candidate files this CV on their profile.
             </>
@@ -138,7 +170,13 @@ async function FromInbox({ id }: { id: string }) {
         {matches.length ? (
           <Tile tone={strong ? "clay" : "sand"} title={strong ? "Already in Covaro" : "Might already be in Covaro"}>
             <p className="mb-2 text-[13px] text-ink/70">
-              {strong ? "Add this CV to their profile instead of creating them twice." : "Someone with a similar name is on file. If it's the same person, add the CV to them."}
+              {linkedin
+                ? strong
+                  ? "Update their record from this profile instead of creating them twice."
+                  : "Someone with a similar name is on file. If it's the same person, update them instead."
+                : strong
+                  ? "Add this CV to their profile instead of creating them twice."
+                  : "Someone with a similar name is on file. If it's the same person, add the CV to them."}
             </p>
             {matches.map((m) => (
               <TileRow key={m.id} className="flex-wrap justify-between">
@@ -150,14 +188,33 @@ async function FromInbox({ id }: { id: string }) {
                     {[m.current_firm, m.pqe_today != null ? formatPqe(m.pqe_today) : null, m.on.join(", ")].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                <AttachInstead inboxId={row.id} candidateId={m.id} name={m.full_name} variant="outline" />
+                <AttachInstead inboxId={row.id} candidateId={m.id} name={m.full_name} variant="outline" linkedin={linkedin} />
+              </TileRow>
+            ))}
+          </Tile>
+        ) : null}
+
+        {fits.length ? (
+          <Tile tone="mist" title="Fits these open mandates">
+            <p className="mb-2 text-[13px] text-ink/70">From what was read. Add them first, then put them on a mandate from its page.</p>
+            {fits.map((f) => (
+              <TileRow key={f.mandate_id} className="flex-wrap justify-between">
+                <span className="min-w-0">
+                  <Link href={`/mandates/${f.mandate_id}`} className="font-medium hover:text-accent">
+                    {f.title}
+                  </Link>
+                  <span className="block text-[12.5px] text-muted">
+                    {[f.client, f.city, f.pqe_min != null || f.pqe_max != null ? formatPqeRange(f.pqe_min, f.pqe_max) : null].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="text-[12.5px] text-muted">{f.reasons.join(" · ")}</span>
               </TileRow>
             ))}
           </Tile>
         ) : null}
 
         <details className="xl:hidden">
-          <summary className="cursor-pointer text-[13.5px] font-medium text-accent">Show the CV</summary>
+          <summary className="cursor-pointer text-[13.5px] font-medium text-accent">Show the {what}</summary>
           <div className="mt-3 h-[70vh]">
             <CvPreview path={row.file_path} fileName={row.file_name} />
           </div>

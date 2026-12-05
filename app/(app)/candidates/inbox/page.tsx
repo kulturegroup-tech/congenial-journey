@@ -9,7 +9,8 @@ import { getSession, getTeamNames } from "@/lib/auth/member";
 import { cvReaderKeySet } from "@/lib/ai/cv-reader";
 import { pqeYears, type CvExtract } from "@/lib/cv-extract";
 import { ago, formatPqe } from "@/lib/format";
-import { DiscardButton, InboxUploader, ReadButton } from "./widgets";
+import { profileUrl } from "@/lib/linkedin";
+import { DiscardButton, InboxUploader, LinkedinIntake, ReadButton } from "./widgets";
 
 export const metadata: Metadata = { title: "CV inbox" };
 
@@ -17,7 +18,10 @@ const STUCK_MS = 3 * 60 * 1000;
 /** A read that started over 3 minutes ago and never finished (the tab closed, the server restarted). */
 const stuck = (r: { status: string; updated_at: string }) => r.status === "reading" && Date.now() - new Date(r.updated_at).getTime() > STUCK_MS;
 
-export default function InboxPage() {
+type SP = Promise<Record<string, string | string[] | undefined>>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
+
+export default function InboxPage({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageHeader
@@ -27,14 +31,18 @@ export default function InboxPage() {
       />
       <Page>
         <Suspense fallback={<TableSkeleton />}>
-          <InboxBody />
+          <InboxBody searchParams={searchParams} />
         </Suspense>
       </Page>
     </>
   );
 }
 
-async function InboxBody() {
+async function InboxBody({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  // From the Covaro Clipper extension: the LinkedIn profile it was clicked on, or the PDF just saved.
+  const from = profileUrl(one(sp.from)) ?? undefined;
+  const pdf = one(sp.pdf).replace(/[^\w .()-]/g, "").slice(0, 80) || undefined;
   const supabase = await createClient();
   const [{ data: settings }, session, team, open, saved] = await Promise.all([
     supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle(),
@@ -42,7 +50,7 @@ async function InboxBody() {
     getTeamNames(),
     supabase
       .from("cv_inbox")
-      .select("id, file_name, status, extracted, error, uploaded_by, created_at, updated_at")
+      .select("id, file_name, status, extracted, error, uploaded_by, created_at, updated_at, source")
       .in("status", ["uploaded", "reading", "ready", "failed"])
       .order("created_at", { ascending: false })
       .limit(300),
@@ -75,7 +83,10 @@ async function InboxBody() {
           Switched on, but CV reading isn&apos;t set up on the server yet, so CVs can&apos;t be read. Priyanshi sets it up; nothing else is needed from you.
         </Card>
       ) : (
-        <InboxUploader />
+        <>
+          <LinkedinIntake key={`${from ?? ""}|${pdf ?? ""}`} from={from} pdf={pdf} team={team} />
+          <InboxUploader />
+        </>
       )}
 
       <section>
@@ -95,6 +106,7 @@ async function InboxBody() {
                 <>
                   <td className="max-w-[16rem]">
                     <span className="block truncate font-medium">{r.file_name}</span>
+                    {r.source === "linkedin_pdf" || r.source === "linkedin_paste" ? <Badge className="mt-1">LinkedIn profile</Badge> : null}
                   </td>
                   <td className="text-[13px]">
                     {x?.full_name ? (

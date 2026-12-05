@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Covaro Clipper",
+  "short_name": "Covaro",
+  "version": "0.1.0",
+  "description": "Bring a LinkedIn profile into your firm's Covaro. Checks if they're already there; picks up LinkedIn's own Save to PDF. Never reads LinkedIn pages.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Covaro: is this person already here?",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "downloads", "storage"],
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

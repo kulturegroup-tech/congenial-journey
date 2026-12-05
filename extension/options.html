@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Covaro Clipper</title>
+    <style>
+      :root {
+        --forest: #24453a;
+        --canvas: #f4f6f3;
+        --ink: #1c2420;
+        --muted: #5d6a63;
+        --line: #dfe5df;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 34rem; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 1.5rem; box-shadow: 0 0 0 1px var(--line); }
+      h1 { margin: 0 0 0.25rem; font: 400 2rem/1.1 Georgia, serif; color: var(--forest); }
+      p { margin: 0.5rem 0; }
+      .muted { color: var(--muted); font-size: 13.5px; }
+      label { display: block; margin-top: 1.25rem; font-weight: 600; font-size: 14px; }
+      input[type="text"] { width: 100%; margin-top: 0.35rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 0.75rem; font: inherit; }
+      input[type="text"]:focus { outline: 2px solid var(--forest); outline-offset: 1px; }
+      .check { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 400; }
+      .check input { margin-top: 0.3rem; }
+      .row { display: flex; gap: 0.75rem; align-items: center; margin-top: 1.5rem; }
+      button { padding: 0.55rem 1.1rem; border: 0; border-radius: 999px; background: var(--forest); color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+      a { color: var(--forest); font-weight: 600; }
+      #status { font-size: 13.5px; }
+      .bad { color: #a33a2b; }
+      ul { margin: 0.5rem 0 0; padding-left: 1.1rem; }
+      li { margin: 0.2rem 0; }
+      hr { border: 0; border-top: 1px solid var(--line); margin: 1.75rem 0 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Covaro Clipper</h1>
+      <p class="muted">Bring a LinkedIn profile into your firm's Covaro.</p>
+
+      <form id="form">
+        <label for="covaro">Your firm's Covaro address</label>
+        <input id="covaro" type="text" placeholder="for example paradigm-shifters.onrender.com" autocomplete="off" spellcheck="false" />
+
+        <label class="check" for="onPdf">
+          <input id="onPdf" type="checkbox" />
+          <span>When I save a LinkedIn profile with LinkedIn's <b>Save to PDF</b>, open Covaro ready for it.</span>
+        </label>
+
+        <div class="row">
+          <button type="submit">Save</button>
+          <span id="status"></span>
+        </div>
+      </form>
+
+      <hr />
+      <p><b>How to use it</b></p>
+      <ul class="muted">
+        <li>On someone's LinkedIn profile, click the Covaro button. Covaro opens and says whether they're already there.</li>
+        <li>To add them: on their profile click More (or Resources), then Save to PDF, and drop the file into Covaro. Or copy the page and paste it.</li>
+        <li>AI fills in their details, checks for duplicates and shows which open mandates fit. You check, then click Add.</li>
+      </ul>
+      <p><b>What it never does</b></p>
+      <p class="muted">
+        It never reads, clicks, scrolls, visits or messages anything on LinkedIn, and never runs on its own. It sees only the address of the tab
+        you click it on, and the address of a LinkedIn PDF you download. It sends nothing anywhere: it only opens your Covaro.
+      </p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

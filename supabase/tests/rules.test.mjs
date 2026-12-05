@@ -172,6 +172,47 @@ console.log('\nSeveral practice areas on a mandate');
   await q(`update mandates set status = 'lost' where id = $1`, [M3]);
 }
 
+console.log('\nWhich open mandates someone fits (LinkedIn capture)');
+{
+  const arr = (xs) => `'{${xs.map((x) => `"${x}"`).join(',')}}'::text[]`;
+  // A profile still in the CV inbox: only what was read, nobody saved yet.
+  const fits = async (practices, start, city, firm = null) =>
+    q(`select * from mandates_that_fit(${arr(practices)}, ${start}, $1, $2)`, [city, firm]);
+  // A saved candidate: their own details, plus what they asked for.
+  const forCand = async (cid) =>
+    q(`select f.* from candidates c, mandates_that_fit(c.practice_areas, c.practice_start_date, c.current_city, c.current_firm_id, c.id) f where c.id = $1`, [cid]);
+
+  const hit = (await fits(['Technology Transactions'], ago(3), 'Bengaluru')).find((r) => r.mandate_id === M);
+  ok(hit && hit.score === 5 && hit.reasons[0] === 'Practice: Technology Transactions' && hit.reasons.some((x) => x.startsWith('PQE ')) && hit.reasons.includes('City: Bengaluru'),
+     'a profile just read fits an open mandate on practice, PQE and city');
+  const elsewhere = (await fits(['Technology Transactions'], ago(3), 'Mumbai')).find((r) => r.mandate_id === M);
+  ok(elsewhere && elsewhere.score === 4, '…from another city it still fits, one point lower');
+  ok(!(await fits(['Technology Transactions'], ago(3), 'Bengaluru', fClient)).some((r) => r.mandate_id === M), 'never a role at their own firm');
+  ok(!(await fits(['Technology Transactions'], ago(9), 'Bengaluru')).some((r) => r.mandate_id === M), 'far outside the PQE range: left out');
+  const noPqe = (await fits(['Technology Transactions'], 'null', 'Bengaluru')).find((r) => r.mandate_id === M);
+  ok(noPqe && !noPqe.reasons.some((x) => x.startsWith('PQE')), 'PQE not known yet: still shown, without a PQE reason');
+  ok(!(await fits(['General Corporate'], ago(3), 'Bengaluru')).some((r) => r.mandate_id === M), 'another practice: left out');
+  const lost = (await one(`select id from mandates where title = 'Tech and privacy associate'`)).id;
+  ok(!(await fits(['M&A'], ago(3), 'Bengaluru')).some((r) => r.mandate_id === lost), 'a mandate that is no longer open is left out');
+
+  const a = (await forCand(A)).find((r) => r.mandate_id === M);
+  ok(a && a.reasons[0].startsWith('Asked for Example Law'), 'a saved candidate who asked for the client’s firm fits, and that reason comes first');
+  ok(!(await forCand(C)).some((r) => r.mandate_id === M), 'a saved candidate the client would refuse as a duplicate is left out');
+  ok((await forCand(B)).some((r) => r.mandate_id === M), 'a saved candidate who fits is shown…');
+  await q('begin');
+  await q(`insert into pipeline_entries (candidate_id, mandate_id) values ($1, $2)`, [B, M]);
+  ok(!(await forCand(B)).some((r) => r.mandate_id === M), '…until they are on that mandate');
+  await q('rollback');
+
+  ok(await id(`insert into cv_inbox (file_path, file_name, source, profile_url)
+    values ('inbox/00000000-0000-4000-8000-000000000001.pdf', 'Profile.pdf', 'linkedin_pdf', 'https://www.linkedin.com/in/asha-testcase-1')`),
+    'a LinkedIn PDF goes into the CV inbox with the profile it came from');
+  await fails(`insert into cv_inbox (file_path, file_name, profile_url) values ('inbox/x.pdf', 'x.pdf', 'https://www.linkedin.com/in/asha-testcase-1/?trk=feed')`,
+    /check constraint/, 'a profile address is kept only in its clean form');
+  await fails(`insert into cv_inbox (file_path, file_name, source) values ('inbox/x.pdf', 'x.pdf', 'scraper')`, /check constraint/, 'only the known ways in');
+  await q(`delete from cv_inbox where file_name = 'Profile.pdf'`);
+}
+
 console.log('\nClient contacts on a mandate');
 {
   const p1 = await id(`insert into client_contacts (client_id, name, role, email) values ($1, 'Priya Partner', 'partner', 'priya@example.law')`, [client]);

@@ -305,6 +305,8 @@ export type Database = {
           file_path: string
           id: string
           mime_type: string | null
+          profile_url: string | null
+          source: string
           status: string
           updated_at: string
           uploaded_by: string | null
@@ -318,6 +320,8 @@ export type Database = {
           file_path: string
           id?: string
           mime_type?: string | null
+          profile_url?: string | null
+          source?: string
           status?: string
           updated_at?: string
           uploaded_by?: string | null
@@ -331,6 +335,8 @@ export type Database = {
           file_path?: string
           id?: string
           mime_type?: string | null
+          profile_url?: string | null
+          source?: string
           status?: string
           updated_at?: string
           uploaded_by?: string | null
@@ -2327,6 +2333,27 @@ export type Database = {
           matched_on: string
           phones: string[]
           pqe_today: number
+        }[]
+      }
+      mandates_that_fit: {
+        Args: {
+          p_candidate?: string | null
+          p_city: string | null
+          p_current_firm_id?: string | null
+          p_limit?: number
+          p_practice_areas: string[]
+          p_practice_start: string | null
+        }
+        Returns: {
+          city: string | null
+          client: string
+          mandate_id: string
+          pqe_max: number | null
+          pqe_min: number | null
+          pqe_today: number | null
+          reasons: string[]
+          score: number
+          title: string
         }[]
       }
       match_candidates_for_mandate: {

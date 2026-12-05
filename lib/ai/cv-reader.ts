@@ -1,6 +1,7 @@
 import "server-only";
 
 import { CV_SYSTEM, CV_TOOL_NAME, cvTool, fakeExtract, tidyExtract, type CvExtract } from "@/lib/cv-extract";
+import { linkedinHint } from "@/lib/linkedin";
 
 // Reads one CV with the Claude API (Anthropic) and returns the tidied details.
 // The firm's own key is ANTHROPIC_API_KEY on the server; ANTHROPIC_MODEL picks the model.
@@ -14,10 +15,11 @@ export const MAX_CV_BYTES = 10 * 1024 * 1024;
 export const cvReaderFake = () => process.env.CV_READER_FAKE === "1";
 export const cvReaderKeySet = () => cvReaderFake() || !!process.env.ANTHROPIC_API_KEY;
 
-export type CvKind = "pdf" | "docx" | "doc" | "other";
+export type CvKind = "pdf" | "docx" | "doc" | "txt" | "other";
 export function cvKind(fileName: string, mime: string | null): CvKind {
   const ext = fileName.toLowerCase().split(".").pop() ?? "";
   if (ext === "pdf" || mime === "application/pdf") return "pdf";
+  if (ext === "txt" || mime?.startsWith("text/plain")) return "txt";
   if (ext === "docx" || mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "docx";
   if (ext === "doc" || mime === "application/msword") return "doc";
   return "other";
@@ -39,20 +41,30 @@ function apiError(status: number, body: string): string {
   return `Couldn't read this CV (error ${status}). Try again, or fill the details in by hand.`;
 }
 
+/** Where an inbox item came from. LinkedIn ones are profiles a person brought in, never CVs. */
+export type InboxSource = "upload" | "linkedin_pdf" | "linkedin_paste" | "email";
+
 export async function readCv(
   file: { bytes: ArrayBuffer; fileName: string; mime: string | null },
   practices: string[],
   todayLabel: string,
+  source: InboxSource = "upload",
 ): Promise<{ extract: CvExtract } | { error: string }> {
   const kind = cvKind(file.fileName, file.mime);
+  const linkedin = source === "linkedin_pdf" || source === "linkedin_paste";
   if (kind === "doc") return { error: "Old Word files (.doc) can't be read. Save it as PDF or .docx and upload that." };
-  if (kind === "other") return { error: "Only PDF and Word (.docx) CVs can be read." };
+  if (kind === "other" || (kind === "txt" && source !== "linkedin_paste")) return { error: "Only PDF and Word (.docx) CVs can be read." };
   if (file.bytes.byteLength > MAX_CV_BYTES) return { error: "This file is over 10 MB. Upload a smaller copy." };
 
   // Word files are turned into text here; PDFs go to Claude as they are (it reads scanned ones too).
+  // A pasted LinkedIn profile is already text.
   let doc: Record<string, unknown>;
   if (kind === "pdf") {
     doc = { type: "document", source: { type: "base64", media_type: "application/pdf", data: Buffer.from(file.bytes).toString("base64") } };
+  } else if (kind === "txt") {
+    const text = new TextDecoder().decode(file.bytes).trim();
+    if (text.length < 40) return { error: "There's almost nothing in what was pasted. Copy the whole profile and paste it again." };
+    doc = { type: "text", text: `The LinkedIn profile (text copied from the page):\n\n${text.slice(0, 60_000)}` };
   } else {
     let text: string;
     try {
@@ -79,7 +91,12 @@ export async function readCv(
         system: CV_SYSTEM,
         tools: [cvTool(practices)],
         tool_choice: { type: "tool", name: CV_TOOL_NAME },
-        messages: [{ role: "user", content: [doc, { type: "text", text: `Today is ${todayLabel}. Record this CV.` }] }],
+        messages: [
+          {
+            role: "user",
+            content: [doc, { type: "text", text: `Today is ${todayLabel}. ${linkedin ? `${linkedinHint(source as "linkedin_pdf" | "linkedin_paste")} Record this person.` : "Record this CV."}` }],
+          },
+        ],
       }),
       signal: AbortSignal.timeout(100_000),
     });
@@ -97,6 +114,7 @@ export async function readCv(
   const call = data?.content?.find((b) => b.type === "tool_use" && b.name === CV_TOOL_NAME);
   if (!call) return { error: "The AI didn't return the details. Try again." };
   const extract = tidyExtract(call.input, practices);
-  if (!extract.full_name && !extract.emails.length && !extract.phones.length) return { error: "This doesn't look like a CV: no name or contact details found." };
+  if (!extract.full_name && !extract.emails.length && !extract.phones.length)
+    return { error: linkedin ? "This doesn't look like a LinkedIn profile: no name found." : "This doesn't look like a CV: no name or contact details found." };
   return { extract };
 }
