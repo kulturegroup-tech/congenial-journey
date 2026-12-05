@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   const [{ data: settings }, { data: row }] = await Promise.all([
     supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle(),
-    supabase.from("cv_inbox").select("id, file_path, file_name, mime_type, status, updated_at, source, profile_url").eq("id", id).maybeSingle(),
+    supabase.from("cv_inbox").select("id, file_path, file_name, mime_type, status, updated_at, source, profile_url, pasted_text").eq("id", id).maybeSingle(),
   ]);
   if (!row) return NextResponse.json({ error: "That CV isn't in the inbox." }, { status: 404 });
   if (!settings?.ai_cv_reading) return NextResponse.json({ error: "Reading CVs with AI is switched off. An admin can turn it on in Settings." }, { status: 409 });
@@ -45,12 +45,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error }, { status });
   };
 
-  const { data: blob, error: dl } = await supabase.storage.from("candidate-files").download(row.file_path);
-  if (dl || !blob) return fail("Couldn't open the uploaded file. Upload it again.");
+  // A pasted profile is in its row (cleared after 7 days); everything else is a file in storage.
+  const source = (row.source ?? "upload") as InboxSource;
+  let bytes: ArrayBuffer;
+  if (source === "linkedin_paste") {
+    if (!row.pasted_text) return fail("What was pasted has been cleared (pastes are kept 7 days). Paste the profile again.");
+    bytes = new TextEncoder().encode(row.pasted_text).buffer as ArrayBuffer;
+  } else {
+    const { data: blob, error: dl } = row.file_path ? await supabase.storage.from("candidate-files").download(row.file_path) : { data: null, error: true };
+    if (dl || !blob) return fail("Couldn't open the uploaded file. Upload it again.");
+    bytes = await blob.arrayBuffer();
+  }
 
   const practices = (await getPracticeAreas()).map((p) => p.name);
-  const source = (row.source ?? "upload") as InboxSource;
-  const result = await readCv({ bytes: await blob.arrayBuffer(), fileName: row.file_name, mime: row.mime_type }, practices, formatDate(new Date()), source);
+  const result = await readCv(
+    { bytes, fileName: source === "linkedin_paste" ? "pasted-profile.txt" : row.file_name, mime: source === "linkedin_paste" ? "text/plain" : row.mime_type },
+    practices,
+    formatDate(new Date()),
+    source,
+  );
   if ("error" in result) return fail(result.error);
 
   // The address the person came from beats whatever the AI found on the page.

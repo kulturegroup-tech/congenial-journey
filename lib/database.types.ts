@@ -302,9 +302,11 @@ export type Database = {
           error: string | null
           extracted: Json | null
           file_name: string
-          file_path: string
+          file_path: string | null
           id: string
           mime_type: string | null
+          pasted_cleared_at: string | null
+          pasted_text: string | null
           profile_url: string | null
           source: string
           status: string
@@ -317,9 +319,11 @@ export type Database = {
           error?: string | null
           extracted?: Json | null
           file_name: string
-          file_path: string
+          file_path?: string | null
           id?: string
           mime_type?: string | null
+          pasted_cleared_at?: string | null
+          pasted_text?: string | null
           profile_url?: string | null
           source?: string
           status?: string
@@ -332,9 +336,11 @@ export type Database = {
           error?: string | null
           extracted?: Json | null
           file_name?: string
-          file_path?: string
+          file_path?: string | null
           id?: string
           mime_type?: string | null
+          pasted_cleared_at?: string | null
+          pasted_text?: string | null
           profile_url?: string | null
           source?: string
           status?: string
@@ -2335,6 +2341,7 @@ export type Database = {
           pqe_today: number
         }[]
       }
+      purge_pasted_profiles: { Args: never; Returns: number }
       mandates_that_fit: {
         Args: {
           p_candidate?: string | null

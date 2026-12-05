@@ -22,6 +22,7 @@ export async function fileInboxCv(supabase: Db, inboxId: string, candidateId: st
     const { error } = await supabase.from("cv_inbox").update({ status: "saved", candidate_id: candidateId }).eq("id", inboxId);
     return error ? dbError(error) : null;
   }
+  if (!row.file_path) return "This CV's file is missing. Upload it again.";
   const { count } = await supabase.from("candidate_files").select("id", { count: "exact", head: true }).eq("candidate_id", candidateId);
   const { error } = await supabase
     .from("candidate_files")

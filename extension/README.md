@@ -22,11 +22,14 @@ Permissions: `activeTab` (the clicked tab's address), `downloads` (to notice a L
 3. The Options page opens: type the firm's Covaro address (for example `paradigm-shifters.onrender.com`) and Save.
 4. Pin the extension (the puzzle icon in Chrome's toolbar) so its button is always visible.
 
+## Decided (6 Dec 2026)
+
+- **The PDF is dragged in.** No "access to file URLs" (a setting a recruiter has to find, for two seconds saved) and no re-fetching LinkedIn's download link (that would put Covaro back in contact with LinkedIn). Revisit only if real users complain about the drag.
+- **Reading the LinkedIn page is never built**, in any form, as a switch or otherwise. Why, for prospects: `docs/sales-notes.md`.
+
 ## Not built yet
 
-- Handing the PDF over by itself, without the drop. Needs a test on a real profile to see how LinkedIn serves the file.
 - A badge that shows "already in Covaro" without clicking.
-- Reading the LinkedIn page directly. If ever built, it is a switch each firm turns on itself, off by default: LinkedIn's terms forbid it and LinkedIn looks for such extensions.
 
 ## Code
 

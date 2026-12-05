@@ -1,0 +1,33 @@
+# Covaro sales notes
+
+## LinkedIn: Covaro never reads it, on purpose (decided 6 Dec 2026)
+
+**Say it like this:** "Covaro never reads or automates LinkedIn, so it can't get your account restricted. You bring a
+profile in with LinkedIn's own Save to PDF, or paste the page; Covaro fills in the candidate, checks whether you
+already have them, works out PQE and shows which open mandates they fit."
+
+**Why it matters to a recruitment firm:** the recruiter's LinkedIn account is the business. LinkedIn's User Agreement
+(section 8.2) bans browser plugins and add-ons that copy profiles, and LinkedIn says accounts using them risk being
+restricted or shut down ([LinkedIn Help](https://www.linkedin.com/help/linkedin/answer/a1341387)). LinkedIn's pages
+check the browser for about 6,000 known extensions on every visit
+([BleepingComputer, Apr 2026](https://www.bleepingcomputer.com/news/security/linkedin-secretely-scans-for-6-000-plus-chrome-extensions-collects-data)).
+
+**The tools that tried:**
+- Zoho Recruit stopped parsing LinkedIn profiles on 31 July 2025, citing LinkedIn's policies ([Zoho](https://help.zoho.com/portal/ar/community/topic/upcoming-changes-to-linkedin-parsing-in-resume-extractor)).
+- Recruitly says LinkedIn forced it to remove its LinkedIn support ([Recruitly](https://help.recruitly.io/kb/article/298/chrome-linkedin-extension-restrictions)).
+- Interseller stopped scraping profiles in January 2024 and moved to the profile PDF, as Covaro does ([Interseller](https://help.interseller.io/article/272-important-chrome-extension-update)).
+- Proxycurl, which turned a profile link into profile data, was sued by LinkedIn and shut down on 4 July 2025 ([ZoomInfo](https://pipeline.zoominfo.com/sales/proxycurl-alternatives)); ProAPIs was sued in October 2025 ([Bloomberg Law](https://news.bloomberglaw.com/ip-law/linkedin-battles-online-scrapers-in-perpetual-struggle-over-data)).
+- Lever tells its own users to save the profile as a PDF and upload it ([Lever](https://help.lever.co/hc/en-us/articles/20087299944733)).
+
+**If they say "tool X does it in one click":** ask which tool, then check whether it still does. Many stopped in 2025.
+
+**Be upfront about:**
+- LinkedIn allows 100 Save to PDFs of other people's profiles per account per month. Pasting the page has no limit.
+- A LinkedIn profile is never sent to a client as a CV; Covaro still asks for the candidate's own CV.
+
+## Not to promise yet
+
+- CV emails "coming in by themselves": the first version reads the Gmail label while Covaro is open in a tab. Email
+  that arrives with Covaro closed is picked up when someone next opens it.
+- AI CV reading as "working" at a firm until it has read real CVs there end to end.
+- Per-CV AI pricing (₹0.90 after the first 100): Covaro doesn't count reads yet.

@@ -306,28 +306,26 @@ export function AttachInstead({
   );
 }
 
-/** The CV (or the LinkedIn profile someone pasted) beside the form, so every detail can be checked against it. */
-export function CvPreview({ path, fileName }: { path: string; fileName: string }) {
+/**
+ * The CV beside the form, so every detail can be checked against it. A pasted LinkedIn profile comes
+ * as its text (empty once it has been cleared after 7 days); everything else is a file in storage.
+ */
+export function CvPreview({ path, fileName, pasted }: { path: string | null; fileName: string; pasted?: string }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const isPdf = /\.pdf$/i.test(fileName);
-  const isText = /\.txt$/i.test(fileName);
+  const isPaste = pasted !== undefined;
 
   useEffect(() => {
+    if (isPaste || !path) return;
     let objectUrl: string | null = null;
     let live = true;
     createClient()
       .storage.from("candidate-files")
       .download(path)
-      .then(async ({ data, error }) => {
+      .then(({ data, error }) => {
         if (!live) return;
-        if (error || !data) return setErr(isText ? "Couldn't open what was pasted." : "Couldn't open the CV.");
-        if (isText) {
-          const t = await data.text();
-          if (live) setText(t);
-          return;
-        }
+        if (error || !data) return setErr("Couldn't open the CV.");
         objectUrl = URL.createObjectURL(isPdf ? new Blob([data], { type: "application/pdf" }) : data);
         setUrl(objectUrl);
       });
@@ -335,18 +333,21 @@ export function CvPreview({ path, fileName }: { path: string; fileName: string }
       live = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [path, isPdf, isText]);
+  }, [path, isPdf, isPaste]);
 
-  if (err) return <p className="text-[13px] text-danger">{err}</p>;
-  if (isText)
-    return text == null ? (
-      <div className="h-full min-h-[24rem] animate-pulse rounded-2xl bg-line/50" />
-    ) : (
+  if (isPaste)
+    return (
       <div className="h-full min-h-[24rem] overflow-y-auto rounded-2xl bg-surface p-5 ring-1 ring-line">
         <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-muted">Pasted from LinkedIn</p>
-        <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed">{text}</pre>
+        {pasted ? (
+          <pre className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed">{pasted}</pre>
+        ) : (
+          <p className="text-[13px] text-muted">What was pasted has been cleared: pastes are kept for 7 days.</p>
+        )}
       </div>
     );
+  if (err) return <p className="text-[13px] text-danger">{err}</p>;
+  if (!path) return <p className="text-[13px] text-muted">No file.</p>;
   if (!url) return <div className="h-full min-h-[24rem] animate-pulse rounded-2xl bg-line/50" />;
   if (isPdf) return <iframe src={url} title={`CV: ${fileName}`} className="h-full min-h-[24rem] w-full rounded-2xl bg-white" />;
   return (

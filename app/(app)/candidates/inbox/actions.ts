@@ -38,8 +38,9 @@ export async function addToInbox(
 }
 
 /**
- * A LinkedIn profile someone copied and pasted. The text goes into private storage like any CV, and into
- * the inbox to be read; nothing is fetched from LinkedIn. Returns the inbox id, ready for /api/cv-inbox/read.
+ * A LinkedIn profile someone copied and pasted. The text goes into the inbox row to be read (nothing is
+ * fetched from LinkedIn) and is cleared after 7 days by the database's nightly job (migration 22).
+ * Returns the inbox id, ready for /api/cv-inbox/read.
  */
 export async function addPastedProfile(input: { text: string; profileUrl?: string | null }): Promise<{ id?: string; error?: string }> {
   const tidy = tidyPaste(typeof input?.text === "string" ? input.text : "");
@@ -47,19 +48,15 @@ export async function addPastedProfile(input: { text: string; profileUrl?: strin
   const profile = profileUrl(input.profileUrl);
   const slug = profile?.split("/in/")[1];
   const supabase = await createClient();
-  const path = `inbox/${crypto.randomUUID()}.txt`;
-  const { error: up } = await supabase.storage
-    .from("candidate-files")
-    .upload(path, new Blob([tidy.text], { type: "text/plain;charset=utf-8" }), { contentType: "text/plain;charset=utf-8" });
-  if (up) return { error: "Couldn't keep the pasted profile. Check the internet and try again." };
   const { data, error } = await supabase
     .from("cv_inbox")
     .insert({
-      file_path: path,
-      file_name: `LinkedIn profile${slug ? ` (${decodeURIComponent(slug).slice(0, 80)})` : ""}, pasted.txt`,
+      file_path: null,
+      file_name: `LinkedIn profile${slug ? ` (${decodeURIComponent(slug).slice(0, 80)})` : ""}, pasted`,
       mime_type: "text/plain",
       source: "linkedin_paste",
       profile_url: profile,
+      pasted_text: tidy.text,
     })
     .select("id")
     .single();

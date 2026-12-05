@@ -97,7 +97,11 @@ async function openRolesThatFit(supabase: Awaited<ReturnType<typeof createClient
 async function FromInbox({ id }: { id: string }) {
   const supabase = await createClient();
   const [{ data: row }, practices, firms, team] = await Promise.all([
-    supabase.from("cv_inbox").select("id, file_path, file_name, status, extracted, candidate_id, updated_at, source, profile_url").eq("id", id).maybeSingle(),
+    supabase
+      .from("cv_inbox")
+      .select("id, file_path, file_name, status, extracted, candidate_id, updated_at, source, profile_url, pasted_text, pasted_cleared_at")
+      .eq("id", id)
+      .maybeSingle(),
     getPracticeAreas(),
     getFirmNames(),
     getTeam(),
@@ -216,7 +220,7 @@ async function FromInbox({ id }: { id: string }) {
         <details className="xl:hidden">
           <summary className="cursor-pointer text-[13.5px] font-medium text-accent">Show the {what}</summary>
           <div className="mt-3 h-[70vh]">
-            <CvPreview path={row.file_path} fileName={row.file_name} />
+            <CvPreview path={row.file_path} fileName={row.file_name} pasted={row.source === "linkedin_paste" ? (row.pasted_text ?? "") : undefined} />
           </div>
         </details>
 
@@ -224,7 +228,7 @@ async function FromInbox({ id }: { id: string }) {
       </div>
       <aside className="hidden xl:block">
         <div className="sticky top-20 h-[calc(100vh-7rem)]">
-          <CvPreview path={row.file_path} fileName={row.file_name} />
+          <CvPreview path={row.file_path} fileName={row.file_name} pasted={row.source === "linkedin_paste" ? (row.pasted_text ?? "") : undefined} />
         </div>
       </aside>
     </div>

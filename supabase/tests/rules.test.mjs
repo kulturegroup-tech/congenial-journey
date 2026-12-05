@@ -213,6 +213,28 @@ console.log('\nWhich open mandates someone fits (LinkedIn capture)');
   await q(`delete from cv_inbox where file_name = 'Profile.pdf'`);
 }
 
+console.log('\nPasted LinkedIn profiles are cleared after 7 days');
+{
+  const old = await id(`insert into cv_inbox (file_name, source, pasted_text, created_at)
+    values ('LinkedIn profile, pasted', 'linkedin_paste', 'Asha Testcase\nExperience', now() - interval '8 days')`);
+  const fresh = await id(`insert into cv_inbox (file_name, source, pasted_text)
+    values ('LinkedIn profile, pasted', 'linkedin_paste', 'Bharat Sample\nExperience')`);
+  ok(old && fresh, 'a pasted profile needs no file: its text is in the row');
+  await fails(`insert into cv_inbox (file_name) values ('CV.pdf')`, /check constraint/, 'anything else still needs its file');
+  await fails(`insert into cv_inbox (file_name, source, pasted_text) values ('x', 'linkedin_paste', repeat('x', 60001))`,
+    /check constraint/, 'a paste is at most 60,000 characters');
+  const n = (await one(`select purge_pasted_profiles() as n`)).n;
+  const o = await one(`select pasted_text, pasted_cleared_at from cv_inbox where id = $1`, [old]);
+  const f = await one(`select pasted_text, pasted_cleared_at from cv_inbox where id = $1`, [fresh]);
+  ok(n === 1 && o.pasted_text === null && o.pasted_cleared_at, 'the nightly job clears a paste older than 7 days, and says when');
+  ok(f.pasted_text && !f.pasted_cleared_at, '…and leaves a newer one alone');
+  ok((await one(`select purge_pasted_profiles() as n`)).n === 0, 'running it again clears nothing more');
+  await db.exec(`set role authenticated`);
+  await fails(`select purge_pasted_profiles()`, /permission denied/, 'nobody signed in can run it');
+  await db.exec(`reset role`);
+  await q(`delete from cv_inbox where source = 'linkedin_paste'`);
+}
+
 console.log('\nClient contacts on a mandate');
 {
   const p1 = await id(`insert into client_contacts (client_id, name, role, email) values ($1, 'Priya Partner', 'partner', 'priya@example.law')`, [client]);
