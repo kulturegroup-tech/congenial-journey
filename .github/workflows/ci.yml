@@ -1,0 +1,45 @@
+# Runs on every pull request and every push to main. Every push to main redeploys every firm's copy,
+# so this is the gate: Render waits for it when the service's Auto-Deploy is "After CI Checks Pass".
+# Placeholder settings only: the build needs the names, never real values, and nothing here reaches
+# a database (the rules tests run on PGlite, in memory).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Types, lint, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      ALLOWED_EMAIL_DOMAINS: example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: App tests
+        run: npm run -s test:app
+      - name: Database rules (PGlite)
+        run: npm run -s test:db
+      - name: Build
+        run: npm run build
