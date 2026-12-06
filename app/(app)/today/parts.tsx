@@ -19,7 +19,7 @@ export function FindBar() {
     >
       <Search size={18} strokeWidth={1.8} />
       <span className="flex-1">Paste a phone number, LinkedIn link or name to see if we already have them</span>
-      <kbd className="rounded-md bg-surface px-1.5 py-0.5 font-sans text-[12px]">⌘K</kbd>
+      <kbd className="rounded-xl bg-surface px-1.5 py-0.5 font-sans text-[12px]">⌘K</kbd>
     </button>
   );
 }
@@ -106,7 +106,7 @@ export function SuggestionShelf({ mandateId, mandateName, people }: { mandateId:
               </span>
               <b className="text-[13px] font-semibold leading-tight">{p.name}</b>
             </Link>
-            <small className="-mt-1 line-clamp-2 px-1 text-[11.5px] leading-snug text-muted">{p.reason}</small>
+            <small className="-mt-1 line-clamp-2 px-1 text-[12px] leading-snug text-muted">{p.reason}</small>
           </div>
         ))}
       </div>

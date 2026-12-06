@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Covaro Clipper",
   "short_name": "Covaro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bring a LinkedIn profile into your firm's Covaro. Checks if they're already there; picks up LinkedIn's own Save to PDF. Never reads LinkedIn pages.",
   "minimum_chrome_version": "116",
   "action": {

@@ -82,29 +82,29 @@ async function SettingsBody() {
       </section>
 
       <section>
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">My PIN</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">My PIN</h2>
         <Card className="p-4">
           <PinForm />
         </Card>
       </section>
 
       <section>
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Firm details and defaults</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Firm details and defaults</h2>
         <Card className="p-5">{settings.data ? <FirmForm s={settings.data} canEdit={isAdmin} /> : <p className="text-muted">Couldn&apos;t load settings.</p>}</Card>
       </section>
 
       <section id="appearance" className="scroll-mt-24">
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Appearance</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Appearance</h2>
         <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <p className="max-w-md text-[13.5px] text-muted">Light, dark, or follow this computer&apos;s setting. Saved on this computer only, so each person picks their own.</p>
+          <p className="max-w-md text-[14px] text-muted">Light, dark, or follow this computer&apos;s setting. Saved on this computer only, so each person picks their own.</p>
           <AppearancePicker />
         </Card>
       </section>
 
       <section id="google" className="scroll-mt-24">
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Google account</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Google account</h2>
         <Card className="space-y-3 p-5">
-          <p className="max-w-2xl text-[13.5px] text-muted">
+          <p className="max-w-2xl text-[14px] text-muted">
             Connect your work Google account so Covaro can send CV shares from your Gmail, show the emails with a candidate or client, and keep calls and
             interviews in step with your Google Calendar. Emails are read live from Gmail when you look; Covaro doesn&apos;t keep copies.
           </p>
@@ -113,23 +113,23 @@ async function SettingsBody() {
       </section>
 
       <section id="logo" className="scroll-mt-24">
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Logo</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Logo</h2>
         <Card className="p-5">
           <LogoForm path={settings.data?.logo_path ?? null} canEdit={isAdmin} />
         </Card>
       </section>
 
       <section id="cv-reader" className="scroll-mt-24">
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Reading CVs with AI</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Reading CVs with AI</h2>
         <Card className="flex flex-wrap items-start justify-between gap-4 p-5">
-          <div className="max-w-xl space-y-1.5 text-[13.5px]">
+          <div className="max-w-xl space-y-1.5 text-[14px]">
             <p>
               {settings.data?.ai_cv_reading ? <Badge tone="ok">On</Badge> : <Badge>Off</Badge>}{" "}
               {cvReaderKeySet() ? <span className="text-muted">Set up on the server.</span> : <span className="text-warn">Not set up on the server yet.</span>}
             </p>
             <p className="text-muted">
-              When on, CVs dropped into the CV inbox are sent to an outside AI service, which reads out the name, contact details, firm, PQE,
-              practice areas and a few highlights for the team to check. While off, nothing is sent.
+              When on, CVs and LinkedIn profiles brought into Intake are sent to an outside AI service, which reads out the name, contact details, firm, PQE,
+              practice areas and a short Brief for the team to check. While off, nothing is sent.
             </p>
           </div>
           <CvReadingSwitch on={!!settings.data?.ai_cv_reading} canEdit={isAdmin} />
@@ -137,7 +137,7 @@ async function SettingsBody() {
       </section>
 
       <section>
-        <h2 className="mb-2.5 text-[16.5px] font-semibold">Practice areas</h2>
+        <h2 className="mb-2.5 text-[16px] font-semibold">Practice areas</h2>
         <Card className="space-y-4 p-4">
           <div className="flex flex-wrap gap-1.5">
             {(practices.data ?? []).map((p) => (

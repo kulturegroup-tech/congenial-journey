@@ -1,5 +1,7 @@
 "use client";
 
+import { TextButton } from "@/components/form";
+
 import Link from "@/components/fast-link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { markAllRead, markRead } from "@/lib/actions/notifications";
@@ -30,7 +32,7 @@ export function BellMenu({ notes, unread }: { notes: Note[]; unread: number }) {
       >
         <Bell size={18} strokeWidth={1.8} />
         {unread ? (
-          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[12px] font-semibold leading-4 text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}
@@ -40,9 +42,9 @@ export function BellMenu({ notes, unread }: { notes: Note[]; unread: number }) {
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <span className="font-semibold">Suggestions for you</span>
             {unread ? (
-              <button type="button" onClick={() => start(() => markAllRead())} className="text-[12px] text-accent hover:underline">
+              <TextButton onClick={() => start(() => markAllRead())}>
                 Mark all read
-              </button>
+              </TextButton>
             ) : null}
           </div>
           {notes.length ? (
@@ -59,7 +61,7 @@ export function BellMenu({ notes, unread }: { notes: Note[]; unread: number }) {
                   >
                     <p className="text-[13px] font-medium leading-snug">{n.title}</p>
                     {n.body ? <p className="mt-0.5 text-[12px] text-muted">{n.body}</p> : null}
-                    <p className="mt-0.5 text-[11px] text-faint">{ago(n.created_at)}</p>
+                    <p className="mt-0.5 text-[12px] text-faint">{ago(n.created_at)}</p>
                   </Link>
                 </li>
               ))}

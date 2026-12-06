@@ -61,11 +61,11 @@ const ruleLabel: Record<string, string> = {
 };
 
 function Findings({ findings }: { findings: Finding[] }) {
-  if (!findings.length) return <p className="rounded-2xl bg-ok-soft px-4 py-2.5 text-[13px] text-ok">No duplicate found for this client.</p>;
+  if (!findings.length) return <p className="rounded-xl bg-ok-soft px-4 py-2.5 text-[13px] text-ok">Conflict check: clear. This CV hasn&apos;t reached this client in the cooling-off period.</p>;
   const blocking = findings.some((f) => f.blocking);
   return (
     <div className={`rounded-2xl px-4 py-3 text-[13px] ${blocking ? "bg-danger-soft text-danger" : "bg-warn-soft text-warn"}`}>
-      <p className="font-medium">{blocking ? "Duplicate: this CV already reached the client inside the cooling-off period." : "Worth knowing before you share:"}</p>
+      <p className="font-medium">{blocking ? "Conflict check: this CV already reached the client inside the cooling-off period." : "Conflict check: worth knowing before you share"}</p>
       <ul className="mt-1 list-disc pl-5">
         {findings.map((f, i) => (
           <li key={i}>
@@ -77,7 +77,7 @@ function Findings({ findings }: { findings: Finding[] }) {
   );
 }
 
-/** Pick the CV and channels, see the duplicate check, log the share, then open WhatsApp or email. */
+/** Pick the CV and channels, see the conflict check, log the share, then open WhatsApp or email. */
 export function ShareDialog({ entryId, onClose, onShared }: { entryId: string | null; onClose: () => void; onShared?: () => void }) {
   const [ctx, setCtx] = useState<{ id: string; data: Ctx } | null>(null);
   const loaded = ctx && ctx.id === entryId ? ctx.data : null;
@@ -95,7 +95,7 @@ export function ShareDialog({ entryId, onClose, onShared }: { entryId: string | 
     <Dialog title="Share CV" wide open={!!entryId} onOpenChange={(o) => !o && onClose()}>
       {() =>
         !loaded ? (
-          <p className="py-8 text-center text-muted">Running the duplicate check…</p>
+          <p className="py-8 text-center text-muted">Running the conflict check…</p>
         ) : "error" in loaded ? (
           <p className="text-danger">{loaded.error}</p>
         ) : (
@@ -227,7 +227,7 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
         {sent ? (
           <p className="rounded-2xl bg-ok-soft px-4 py-2.5 text-ok">
             Sent from {sent.from || "your Gmail"} to {toEmail}
-            {ccCount ? `, copying ${ccCount}` : ""}, {cover && isPdfFile(file) ? "with the CV attached and our cover page in front" : cover ? "with our cover page and the CV attached" : "with the CV attached"}.{" "}
+            {ccCount ? `, copying ${ccCount}` : ""}, {cover && isPdfFile(file) ? "with the CV attached and the Brief in front" : cover ? "with the Brief and the CV attached" : "with the CV attached"}.{" "}
             {kept}
           </p>
         ) : (
@@ -240,7 +240,7 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
         ) : null}
         {!sent ? (
           <p className="text-[13px] text-muted">
-            {email ? "Try again, or send it yourself: attach" : "Now send it. Attach"} the {cover && isPdfFile(file) ? "PDF (cover and CV)" : cover ? "cover and the CV" : "CV"} to the
+            {email ? "Try again, or send it yourself: attach" : "Now send it. Attach"} the {cover && isPdfFile(file) ? "PDF (Brief and CV)" : cover ? "Brief and the CV" : "CV"} to the
             email or WhatsApp; the note is filled in.
           </p>
         ) : channels.includes("whatsapp") ? (
@@ -273,7 +273,7 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
           ) : null}
           {handFiles && cover ? (
             <Button onClick={downloadCover} disabled={coverBusy}>
-              {coverBusy ? "Making the PDF…" : isPdfFile(file) ? "Download CV with cover" : "Download cover"}
+              {coverBusy ? "Making the PDF…" : isPdfFile(file) ? "Download CV with the Brief" : "Download the Brief"}
             </Button>
           ) : null}
           {handFiles && fileId ? (
@@ -376,7 +376,7 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
           </label>
           {gmailOn && ctx.files.length ? (
             <p className="ml-6 mt-1 text-muted">
-              Goes out when you press the button, with the {cover ? "cover and CV" : "CV"} attached, and sits in your Sent folder like any email you write. Replies come to
+              Goes out when you press the button, with the {cover ? "Brief and CV" : "CV"} attached, and sits in your Sent folder like any email you write. Replies come to
               you.
             </p>
           ) : null}
@@ -395,20 +395,20 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
       <div className="rounded-2xl bg-side/70 px-4 py-3 text-[13px]">
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" checked={cover} onChange={(e) => pickCover(e.target.checked)} />
-          Add our cover page
+          Put the Brief in front of the CV
         </label>
         {cover ? (
           <div className="ml-6 mt-1.5 space-y-1.5">
             <p className="text-muted">
-              One page in front of the CV with {ctx.logoPath ? "your logo" : "your firm's name"}, their experience, practice areas and highlights. No phone or
-              email; those stay on the CV.
+              One page with {ctx.logoPath ? "your logo" : "your firm's name"}, their experience, practice areas and what stands out. No phone or email; those
+              stay on the CV.
             </p>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={withMoney} onChange={(e) => setWithMoney(e.target.checked)} />
               Show CTC and notice period on it
             </label>
             <button type="button" onClick={previewCover} className="font-medium text-accent underline underline-offset-2">
-              Preview the cover
+              Preview the Brief
             </button>
             {!ctx.logoPath ? (
               <p className="text-[12px] text-muted">
@@ -419,8 +419,8 @@ function ShareForm({ entryId, ctx, onClose, onShared }: { entryId: string; ctx: 
                 .
               </p>
             ) : null}
-            {viaGmail && file && !isPdfFile(file) ? <p className="text-[12px] text-muted">The CV is a Word file, so the cover goes as a separate PDF beside it.</p> : null}
-            {!ctx.highlights ? <p className="text-[12px] text-warn">No highlights for them yet. Add a few on their profile (Edit) so the cover says what stands out.</p> : null}
+            {viaGmail && file && !isPdfFile(file) ? <p className="text-[12px] text-muted">The CV is a Word file, so the Brief goes as a separate PDF beside it.</p> : null}
+            {!ctx.highlights ? <p className="text-[12px] text-warn">Their Brief is empty. Add 3 or 4 lines on their profile (Edit) so it says what stands out.</p> : null}
             {coverMsg ? <p className="text-[12px] text-danger">{coverMsg}</p> : null}
           </div>
         ) : null}

@@ -23,7 +23,7 @@ export default function CandidatesPage({ searchParams }: { searchParams: SP }) {
         description="Everyone we've mapped, called or placed. Search, filter, and open a profile."
         actions={
           <>
-            <ButtonLink href="/candidates/inbox">CV inbox</ButtonLink>
+            <ButtonLink href="/intake">Add from a CV or LinkedIn</ButtonLink>
             <ButtonLink href="/candidates/new" variant="primary">
               Add candidate
             </ButtonLink>

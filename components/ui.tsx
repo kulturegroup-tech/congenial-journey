@@ -37,7 +37,7 @@ export function PageHeader({
             {leading}
             <div className="min-w-0">
               <h1 className="font-display text-[44px] leading-[1.05] tracking-[-0.01em]">{title}</h1>
-              {description ? <div className="mt-2 max-w-2xl text-[15px] text-muted">{description}</div> : null}
+              {description ? <div className="mt-2 max-w-2xl text-[16px] text-muted">{description}</div> : null}
             </div>
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -87,7 +87,7 @@ export function Tile({ tone = "side", title, action, children, className }: { to
     <section className={cx("rounded-3xl p-5", tileTones[tone], className)}>
       {title || action ? (
         <div className="mb-2.5 flex items-center justify-between gap-3">
-          {title ? <h2 className="text-[16.5px] font-semibold tracking-[-0.01em]">{title}</h2> : <span />}
+          {title ? <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2> : <span />}
           {action}
         </div>
       ) : null}
@@ -106,7 +106,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto rounded-3xl bg-surface ring-1 ring-line">
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b border-line text-[12.5px] text-muted">
+          <tr className="border-b border-line text-[12px] text-muted">
             {head.map((h, i) => (
               <th key={i} className="whitespace-nowrap px-4 py-3 font-medium first:pl-5">
                 {h}
@@ -125,7 +125,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="rounded-3xl bg-side/70 px-8 py-12 text-center">
-      <p className="text-[15px] font-medium">{title}</p>
+      <p className="text-[16px] font-medium">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-muted">{children}</div> : null}
       {action ? <div className="mt-5 flex justify-center gap-2">{action}</div> : null}
     </div>

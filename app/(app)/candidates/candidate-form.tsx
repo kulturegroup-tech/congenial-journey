@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { ButtonLink, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/form";
-import { AttachInstead } from "./inbox/widgets";
+import { useActionState, useState, type ReactNode } from "react";
+import { AiTag, ButtonLink, Field, FormMessage, Input, Select, SubmitButton, Textarea, type AiMark } from "@/components/form";
+import { AttachInstead } from "@/app/(app)/intake/widgets";
 import { Card } from "@/components/ui";
 import { CITIES } from "@/lib/constants";
 import { saveCandidate } from "./actions";
@@ -39,6 +39,7 @@ export function CandidateForm({
   firms,
   team,
   inboxId,
+  ai,
 }: {
   values: CandidateValues;
   practices: Practice[];
@@ -46,9 +47,12 @@ export function CandidateForm({
   team: { id: string; full_name: string }[];
   /** Set when the details came from a CV in the inbox: saving files that CV on the new candidate. */
   inboxId?: string;
+  /** From Intake: which fields the AI filled in, and which it couldn't (with why). */
+  ai?: { drafted: string[]; checks: Record<string, string> };
 }) {
   const [state, action] = useActionState(saveCandidate, null);
   const isNew = !values.id;
+  const mark = (name: string): AiMark | undefined => (ai?.checks[name] ? { check: ai.checks[name] } : ai?.drafted.includes(name) ? "drafted" : undefined);
 
   return (
     <form action={action} className="max-w-4xl space-y-5">
@@ -58,13 +62,13 @@ export function CandidateForm({
       {inboxId && state?.duplicateId && !state.error?.startsWith("Candidate added") ? <AttachInstead inboxId={inboxId} candidateId={state.duplicateId} /> : null}
 
       <Card className="grid gap-4 p-5 md:grid-cols-2">
-        <Field label="Full name *">
+        <Field label="Full name *" ai={mark("full_name")}>
           <Input name="full_name" required defaultValue={values.full_name ?? ""} autoFocus={isNew} />
         </Field>
-        <Field label="LinkedIn URL">
+        <Field label="LinkedIn URL" ai={mark("linkedin_url")}>
           <Input name="linkedin_url" defaultValue={values.linkedin_url ?? ""} placeholder="https://www.linkedin.com/in/…" />
         </Field>
-        <Field label="Current firm" hint="Type to pick an existing firm; a new name is added as a firm.">
+        <Field label="Current firm" ai={mark("current_firm")} hint="Type to pick an existing firm; a new name is added as a firm.">
           <Input name="current_firm" list="firm-list" defaultValue={values.current_firm ?? ""} autoComplete="off" />
           <datalist id="firm-list">
             {firms.map((f) => (
@@ -72,16 +76,16 @@ export function CandidateForm({
             ))}
           </datalist>
         </Field>
-        <Field label="Designation">
+        <Field label="Designation" ai={mark("designation")}>
           <Input name="designation" defaultValue={values.designation ?? ""} placeholder="Associate, Senior Associate…" />
         </Field>
-        <Field label="PQE today" hint="Years.months: 3.6 is 3 years 6 months. Kept current automatically.">
+        <Field label="PQE today" ai={mark("pqe")} hint="Years.months: 3.6 is 3 years 6 months. Kept current automatically.">
           <Input name="pqe" defaultValue={values.pqe ?? ""} placeholder="3.6" />
         </Field>
-        <Field label="Graduation year">
+        <Field label="Graduation year" ai={mark("graduation_year")}>
           <Input name="graduation_year" type="number" min={1980} max={2040} defaultValue={values.graduation_year ?? ""} />
         </Field>
-        <Field label="Current city">
+        <Field label="Current city" ai={mark("current_city")}>
           <Input name="current_city" list="city-list" defaultValue={values.current_city ?? ""} autoComplete="off" />
           <datalist id="city-list">
             {CITIES.map((c) => (
@@ -95,13 +99,14 @@ export function CandidateForm({
       </Card>
 
       <Card className="p-5">
-        <p className="mb-2 text-[13px] font-medium">Practice areas</p>
-        <PracticePicker practices={practices} name="practice_areas" defaultValue={values.practice_areas ?? []} />
+        <AiBlock label="Practice areas" ai={mark("practice_areas")}>
+          <PracticePicker practices={practices} name="practice_areas" defaultValue={values.practice_areas ?? []} />
+        </AiBlock>
       </Card>
 
       {isNew ? (
         <Card className="grid gap-4 p-5 md:grid-cols-2">
-          <Field label="Phone numbers" hint="Any format; separate two numbers with a comma. We check for duplicates.">
+          <Field label="Phone numbers" ai={mark("phones")} hint="Any format; separate two numbers with a comma. We check for duplicates.">
             <Input name="phones" defaultValue={values.phones ?? ""} placeholder="98xxxxxx01, +91 98xxx xxx02" />
           </Field>
           <Field label="Number came from">
@@ -111,7 +116,7 @@ export function CandidateForm({
               <option value="weekday">Weekday</option>
             </Select>
           </Field>
-          <Field label="Emails" hint="Comma-separated.">
+          <Field label="Emails" ai={mark("emails")} hint="Comma-separated.">
             <Input name="emails" defaultValue={values.emails ?? ""} />
           </Field>
         </Card>
@@ -150,15 +155,23 @@ export function CandidateForm({
       </Card>
 
       <Card className="p-5">
-        <Field label="Highlights" hint={inboxId ? "Read from the CV by AI. Check them against the CV; one point per line." : "What stands out in their CV, one point per line. Shown on their profile."}>
-          <Textarea name="highlights" rows={4} defaultValue={values.highlights ?? ""} className="text-[13.5px] leading-relaxed" />
+        <Field
+          label="Brief"
+          ai={mark("highlights")}
+          hint={
+            inboxId
+              ? "3 or 4 lines on what stands out, one per line. Check them against the CV. They go on the cover page in front of the CV when you share it."
+              : "3 or 4 lines on what stands out, one per line. Shown on their profile and on the cover page in front of their CV."
+          }
+        >
+          <Textarea name="highlights" rows={4} defaultValue={values.highlights ?? ""} className="text-[14px] leading-relaxed" />
         </Field>
       </Card>
 
       {isNew ? (
         <Card className="p-5">
-          <Field label="Notes" hint="Paste the call notes or anything worth remembering. You can add more on their profile later.">
-            <Textarea name="notes" rows={inboxId ? 9 : 6} defaultValue={values.notes ?? ""} className="text-[13.5px] leading-relaxed" />
+          <Field label="Notes" ai={mark("notes")} hint="Paste the call notes or anything worth remembering. You can add more on their profile later.">
+            <Textarea name="notes" rows={inboxId ? 9 : 6} defaultValue={values.notes ?? ""} className="text-[14px] leading-relaxed" />
           </Field>
         </Card>
       ) : null}
@@ -170,5 +183,21 @@ export function CandidateForm({
         </ButtonLink>
       </div>
     </form>
+  );
+}
+
+/** A block the AI may have filled (the practice picker): the same mark as a Field, until it's changed. */
+function AiBlock({ label, ai, children }: { label: string; ai?: AiMark; children: ReactNode }) {
+  const [edited, setEdited] = useState(false);
+  const mark = ai && !edited ? (ai === "drafted" ? "drafted" : "check") : undefined;
+  return (
+    <div data-ai-block={mark} onInputCapture={ai ? () => setEdited(true) : undefined} onClickCapture={ai ? () => setEdited(true) : undefined}>
+      <p className="mb-2 flex items-center justify-between gap-2 text-[13px] font-medium">
+        <span>{label}</span>
+        {ai ? <AiTag ai={ai} edited={edited} /> : null}
+      </p>
+      {mark === "check" && typeof ai === "object" ? <p className="-mt-1 mb-2 text-[12px] text-warn">{ai.check}</p> : null}
+      {children}
+    </div>
   );
 }

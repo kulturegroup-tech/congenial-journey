@@ -175,10 +175,10 @@ async function TodayScreen() {
       <header className="flex items-end justify-between gap-8">
         <div className="flex min-w-0 flex-1 items-end gap-5">
           <div className="min-w-0">
-            <h1 className="font-display text-[56px] leading-none tracking-[-0.01em]">
+            <h1 className="font-display text-[44px] leading-none tracking-[-0.01em]">
               {greeting()}, {firstName}
             </h1>
-            <p className="mt-3 max-w-[640px] text-pretty text-[15.5px] text-muted">
+            <p className="mt-3 max-w-[640px] text-pretty text-[16px] text-muted">
               {formatLongDay(today)}.{" "}
               {line.map((seg, i) =>
                 typeof seg === "string" ? (
@@ -195,14 +195,14 @@ async function TodayScreen() {
         </div>
         <Link href="/billing" className="state state-ink block w-[280px] shrink-0 rounded-3xl bg-side px-5 py-4">
           <p className="text-[14px]">
-            <b className="mr-1 text-[24px] font-semibold">{joined}</b> of {target} joinings in {monthName(today)}
+            <b className="mr-1 text-[20px] font-semibold">{joined}</b> of {target} joinings in {monthName(today)}
           </p>
           <div className="my-2 flex h-2 overflow-hidden rounded-full bg-white" title={booked ? `${joined} joined, ${booked} more booked to join this month` : undefined}>
             <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, target ? (joined / target) * 100 : 0)}%` }} />
             {booked ? <div className="-ml-1 h-full rounded-r-full bg-sage" style={{ width: `calc(${Math.min(100, target ? (booked / target) * 100 : 0)}% + 4px)` }} /> : null}
           </div>
-          {booked ? <p className="text-[12.5px] text-ink/70">{booked} more booked to join this month</p> : null}
-          <p className="text-[12.5px] text-muted">
+          {booked ? <p className="text-[12px] text-ink/70">{booked} more booked to join this month</p> : null}
+          <p className="text-[12px] text-muted">
             {billedSum || toCollect
               ? `${billedSum ? `₹${formatLakhs(billedSum)} billed` : "Nothing billed yet"} · ${toCollect ? `₹${formatLakhs(toCollect)} to collect` : "nothing to collect"}`
               : `Nothing billed yet this month`}
@@ -213,7 +213,7 @@ async function TodayScreen() {
       <FindBar />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Tile tone="mist" title="Calls today" className="lg:col-span-2" action={<Link href="/calendar" className="text-[12.5px] font-medium text-muted hover:text-ink">Calendar</Link>}>
+        <Tile tone="mist" title="Calls today" className="lg:col-span-2" action={<Link href="/calendar" className="text-[12px] font-medium text-muted hover:text-ink">Calendar</Link>}>
           {nCalls ? (
             (calls.data ?? []).map((c) => {
               const phone = c.candidates?.candidate_phones?.[0]?.phone ?? null;
@@ -225,16 +225,16 @@ async function TodayScreen() {
                   person={{ id: c.candidate_id, name: c.candidates?.full_name ?? "", phone }}
                   className="state state-ink group mt-1.5 flex items-center gap-3 overflow-hidden rounded-2xl bg-white/65 px-3 py-2.5 first:mt-0"
                 >
-                  <span className={`w-[74px] shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums ${c.id === nextCall?.id ? "text-accent" : ""}`}>{c.scheduled_for ? formatTime(c.scheduled_for) : ""}</span>
+                  <span className={`w-[74px] shrink-0 whitespace-nowrap text-[16px] font-semibold tabular-nums ${c.id === nextCall?.id ? "text-accent" : ""}`}>{c.scheduled_for ? formatTime(c.scheduled_for) : ""}</span>
                   <Avatar name={c.candidates?.full_name ?? "?"} />
                   <Link href={`/candidates/${c.candidate_id}`} className="min-w-0 flex-1">
                     <b className="font-semibold">{c.candidates?.full_name}</b>
-                    <small className="block truncate text-[12.5px] text-muted">
+                    <small className="block truncate text-[12px] text-muted">
                       {[c.candidates?.designation, c.candidates?.firms?.name].filter(Boolean).join(" at ") || "No firm recorded"}
                     </small>
                   </Link>
                   <span className="swap">
-                    <span className="swap-out rounded-full bg-white/80 px-2.5 py-0.5 text-[12.5px] text-muted">
+                    <span className="swap-out rounded-full bg-white/80 px-2.5 py-0.5 text-[12px] text-muted">
                       {c.mandates ? `${c.mandates.clients?.display_name}, ${c.mandates.title}` : "General catch-up"}
                     </span>
                     <span className="swap-in">
@@ -271,7 +271,7 @@ async function TodayScreen() {
                   <Avatar name={f.candidates?.full_name ?? "?"} />
                   <Link href={`/candidates/${f.candidate_id}`} className="min-w-0 flex-1">
                     <b className="font-semibold">{f.candidates?.full_name}</b>
-                    <small className="block text-[12.5px] leading-snug text-muted">
+                    <small className="block text-[12px] leading-snug text-muted">
                       {f.exit_note || "Asked for time"}. {f.mandates?.clients?.display_name}, {f.mandates?.title}
                     </small>
                   </Link>
@@ -289,7 +289,7 @@ async function TodayScreen() {
         <Tile tone="sage" title="Suggested for a new mandate" className="lg:col-span-2">
           {first ? (
             <>
-              <p className="mb-4 text-[14.5px] text-ink/70">
+              <p className="mb-4 text-[14px] text-ink/70">
                 <Link href={`/mandates/${first[0]}`} className="font-semibold text-ink underline decoration-ink/25 underline-offset-[3px] hover:decoration-ink">
                   {first[1].name}
                 </Link>{" "}
@@ -322,12 +322,12 @@ async function TodayScreen() {
               <Link key={m.id} href={`/mandates/${m.id}`} className="state state-ink mt-1.5 flex items-center gap-3 overflow-hidden rounded-2xl bg-white/65 px-3 py-2.5 first:mt-0">
                 <span className="min-w-0 flex-1">
                   <b className="font-semibold">{m.client}</b>
-                  <small className="block truncate text-[12.5px] text-muted">
+                  <small className="block truncate text-[12px] text-muted">
                     {m.title}
                     {m.city ? `, ${m.city}` : ""}
                   </small>
                 </span>
-                <span className="text-right text-[12.5px] text-muted">
+                <span className="text-right text-[12px] text-muted">
                   <b className="font-semibold text-ink">{m.last_activity_at ? daysSince(m.last_activity_at) : "?"} days</b> without news
                   <small className="block text-[12px]">{m.owner_id ? team[m.owner_id] ?? "" : "No owner"}</small>
                 </span>
@@ -341,7 +341,7 @@ async function TodayScreen() {
 
       <section className="mt-10">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[16.5px] font-semibold">Your mandates</h2>
+          <h2 className="text-[16px] font-semibold">Your mandates</h2>
           <Link href="/reminders" className="text-[13px] font-medium text-muted hover:text-ink">
             Everything that needs attention
           </Link>
@@ -363,14 +363,14 @@ async function TodayScreen() {
                     return (
                       <span key={p.key} className="flex-1" title={`${p.label}: ${n}`}>
                         <span className={`block h-1.5 rounded-full ${n ? "bg-accent" : "bg-side"}`} />
-                        <small className="mt-1 block text-[11.5px] text-muted">
+                        <small className="mt-1 block text-[12px] text-muted">
                           {n} {p.label.toLowerCase()}
                         </small>
                       </span>
                     );
                   })}
                 </span>
-                <span className="text-right text-[12.5px] text-muted">{m.is_stale ? <Badge tone="warn">Quiet</Badge> : `News ${ago(m.last_activity_at)}`}</span>
+                <span className="text-right text-[12px] text-muted">{m.is_stale ? <Badge tone="warn">Quiet</Badge> : `News ${ago(m.last_activity_at)}`}</span>
               </Link>
             ))}
           </div>

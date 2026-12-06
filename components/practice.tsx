@@ -59,7 +59,7 @@ export function PracticePicker({ practices, name, defaultValue = [] }: { practic
       <div className="mb-2 flex min-h-8 flex-wrap items-center gap-1.5">
         {picked.length ? (
           picked.map((v) => (
-            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-3 pr-1.5 text-[12.5px] font-medium text-accent">
+            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-3 pr-1.5 text-[12px] font-medium text-accent">
               {v}
               <button type="button" onClick={() => toggle(v)} className="state grid h-5 w-5 place-items-center rounded-full" aria-label={`Remove ${v}`}>
                 <X size={12} />
@@ -91,10 +91,10 @@ export function PracticePicker({ practices, name, defaultValue = [] }: { practic
         {shown.length ? (
           shown.map(([g, items]) => (
             <div key={g} className="py-1.5">
-              <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-muted">{g}</p>
+              <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-muted">{g}</p>
               <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((p) => (
-                  <label key={p.name} className="flex cursor-pointer items-center gap-2 rounded-lg py-0.5 text-[13px]">
+                  <label key={p.name} className="flex cursor-pointer items-center gap-2 rounded-xl py-0.5 text-[13px]">
                     <input type="checkbox" checked={picked.includes(p.name)} onChange={() => toggle(p.name)} className="accent-[var(--color-accent)]" />
                     {p.name}
                   </label>

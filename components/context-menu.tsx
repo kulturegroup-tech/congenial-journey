@@ -54,10 +54,10 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
               <>
                 <span className="grid w-4 place-items-center opacity-80">{it.icon}</span>
                 <span className="flex-1">{it.label}</span>
-                {it.kbd ? <kbd className="font-sans text-[11.5px] opacity-50">{it.kbd}</kbd> : null}
+                {it.kbd ? <kbd className="font-sans text-[12px] opacity-50">{it.kbd}</kbd> : null}
               </>
             );
-            const cls = "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium hover:bg-accent hover:text-white";
+            const cls = "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[14px] font-medium hover:bg-accent hover:text-white";
             return (
               <div key={i}>
                 {it.divider ? <div className="mx-2 my-1 h-px bg-line" /> : null}

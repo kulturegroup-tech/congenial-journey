@@ -55,7 +55,7 @@ async function CallScreen({ params, searchParams }: { params: Params; searchPara
         </Link>
         <div className="mt-1 flex items-center gap-3">
           <Avatar name={c.full_name ?? "?"} size={36} />
-          <h1 className="font-display text-[30px] leading-none">Call with {c.full_name}</h1>
+          <h1 className="font-display text-[28px] leading-none">Call with {c.full_name}</h1>
           <span className="text-[14px] text-muted">
             {[c.designation, c.current_firm, c.pqe_today != null ? formatPqe(c.pqe_today) : null].filter(Boolean).join(" · ")}
           </span>
@@ -66,7 +66,7 @@ async function CallScreen({ params, searchParams }: { params: Params; searchPara
           {/* What was said before, beside the form: earlier calls first, then the notes on their profile. */}
           <aside className="max-h-96 space-y-4 overflow-y-auto overscroll-contain rounded-3xl xl:sticky xl:top-28 xl:order-2 xl:max-h-[calc(100vh-8.5rem)]">
             <section className="rounded-3xl bg-surface px-5 py-4 ring-1 ring-line">
-              <h2 className="text-[15.5px] font-semibold">Earlier calls{calls?.length ? ` (${calls.length})` : ""}</h2>
+              <h2 className="text-[16px] font-semibold">Earlier calls{calls?.length ? ` (${calls.length})` : ""}</h2>
               {calls?.length ? (
                 <div className="divide-y divide-line">
                   {calls.map((s) => (
@@ -107,7 +107,7 @@ async function CallScreen({ params, searchParams }: { params: Params; searchPara
             {notes?.notes ? (
               <section className="rounded-3xl bg-sand px-5 py-4">
                 <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                  <h2 className="text-[15.5px] font-semibold">Notes</h2>
+                  <h2 className="text-[16px] font-semibold">Notes</h2>
                   <span className="text-[12px] text-muted">
                     {notes.notes_updated_by ? `${team[notes.notes_updated_by] ?? ""}, ` : ""}
                     {formatDateTime(notes.notes_updated_at)}

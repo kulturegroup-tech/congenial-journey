@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/**": ["./public/fonts/InstrumentSerif-Regular.ttf"] },
   // "/" is just a way into Today: send people there before any server work happens.
   async redirects() {
-    return [{ source: "/", destination: "/today", permanent: false }];
+    return [
+      { source: "/", destination: "/today", permanent: false },
+      // The CV inbox became Intake (6 Dec 2026). Older Clipper installs and bookmarks still land right; the query comes along.
+      { source: "/candidates/inbox", destination: "/intake", permanent: false },
+    ];
   },
   experimental: {
     // Reuse a page you visited in the last 30 seconds when you go back to it, instead of waiting

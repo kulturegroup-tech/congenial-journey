@@ -81,7 +81,7 @@ export function ClientForm({ values, firms, team }: { values: ClientValues; firm
       {!v.id ? (
         <Card className="space-y-4 p-5">
           <div>
-            <h3 className="text-[15.5px] font-semibold">Agreement terms</h3>
+            <h3 className="text-[16px] font-semibold">Agreement terms</h3>
             <p className="text-[13px] text-muted">
               From their signed letter: fees, cooling-off, CV validity, replacement and payment terms. Leave the fees blank if you don&apos;t have it yet and add it
               later from the client&apos;s page.

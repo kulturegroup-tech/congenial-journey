@@ -130,7 +130,7 @@ export function LookupClient() {
               navigateTo(router, `/candidates/${current.hits[0].candidate_id}`);
           }}
           placeholder="Paste a LinkedIn URL, phone number, email or name"
-          className="h-16 w-full bg-transparent text-[17px] outline-none placeholder:text-faint"
+          className="h-16 w-full bg-transparent text-[16px] outline-none placeholder:text-faint"
           autoComplete="off"
           spellCheck={false}
         />

@@ -129,7 +129,7 @@ async function Profile({ params }: { params: Params }) {
             {notes.data?.highlights ? (
               <Tile
                 tone="sage"
-                title="What stands out"
+                title="Brief"
                 action={
                   <Link href={`/candidates/${id}/edit`} className="text-[13px] font-medium text-accent hover:underline">
                     Edit
@@ -160,7 +160,7 @@ async function Profile({ params }: { params: Params }) {
             />
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Mandates</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Mandates</h2>
               {pipes.data?.length ? (
                 <Card className="divide-y divide-line">
                   {pipes.data.map((p) => (
@@ -193,7 +193,7 @@ async function Profile({ params }: { params: Params }) {
             </section>
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Screening calls</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Screening calls</h2>
               {done.length ? (
                 <Card className="divide-y divide-line">
                   {done.map((s, i) => (
@@ -232,7 +232,7 @@ async function Profile({ params }: { params: Params }) {
             </section>
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Activity</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Activity</h2>
               {acts.data?.length ? (
                 <Card className="divide-y divide-line text-[13px]">
                   {acts.data.map((a) => {
@@ -272,14 +272,14 @@ async function Profile({ params }: { params: Params }) {
           <aside className="space-y-4">
             <Card className="p-5 ring-0 bg-side">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[15.5px] font-semibold">Contact</h3>
+                <h3 className="text-[16px] font-semibold">Contact</h3>
                 <AddContact candidateId={id} />
               </div>
               {phones.data?.length || emails.data?.length ? (
                 <ul className="space-y-1.5">
                   {phones.data?.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-2">
-                      <a href={`tel:${p.phone}`} className="text-[13.5px] tabular-nums hover:text-accent">
+                      <a href={`tel:${p.phone}`} className="text-[14px] tabular-nums hover:text-accent">
                         {formatPhone(p.phone)}
                       </a>
                       <span className="flex items-center gap-2">
@@ -303,7 +303,7 @@ async function Profile({ params }: { params: Params }) {
             </Card>
 
             <Card className="p-5">
-              <h3 className="mb-2.5 text-[15.5px] font-semibold">Details</h3>
+              <h3 className="mb-2.5 text-[16px] font-semibold">Details</h3>
               <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-[13px]">
                 <dt className="text-muted">Current CTC</dt>
                 <dd>{c.current_ctc != null ? formatLakhs(c.current_ctc) : "—"}</dd>
@@ -326,7 +326,7 @@ async function Profile({ params }: { params: Params }) {
 
             <Card className="p-5 ring-0 bg-accent-soft">
               <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-[15.5px] font-semibold">What they want</h3>
+                <h3 className="text-[16px] font-semibold">What they want</h3>
                 <AddInterest candidateId={id} firms={firms} practices={practices} />
               </div>
               <p className="mb-2 text-[12px] text-muted">When a matching mandate opens, they show up as suggested.</p>
@@ -349,10 +349,10 @@ async function Profile({ params }: { params: Params }) {
 
             <Card className="p-5 ring-0 bg-sand">
               <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-[15.5px] font-semibold">Already applied to</h3>
+                <h3 className="text-[16px] font-semibold">Already applied to</h3>
                 <AddPrior candidateId={id} firms={firms} />
               </div>
-              <p className="mb-2 text-[12px] text-muted">Used by the duplicate check.</p>
+              <p className="mb-2 text-[12px] text-muted">Used by the conflict check.</p>
               {priors.data?.length ? (
                 <ul className="space-y-2 text-[13px]">
                   {priors.data.map((p) => (
@@ -372,7 +372,7 @@ async function Profile({ params }: { params: Params }) {
 
             <Card className="p-5 ring-0 bg-side">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[15.5px] font-semibold">CVs</h3>
+                <h3 className="text-[16px] font-semibold">CVs</h3>
                 <CvUpload candidateId={id} />
               </div>
               {files.data?.length ? (

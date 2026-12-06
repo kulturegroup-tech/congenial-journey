@@ -203,7 +203,7 @@ export function ImportTool({ mandates }: { mandates: Opt[] }) {
       {headers.length ? (
         <>
           <Card className="p-5">
-            <h3 className="mb-1.5 text-[15.5px] font-semibold">
+            <h3 className="mb-1.5 text-[16px] font-semibold">
               {fileName}
               {sheetName ? ` · ${sheetName}` : ""}: {rows.length} rows
             </h3>
@@ -230,7 +230,7 @@ export function ImportTool({ mandates }: { mandates: Opt[] }) {
           </Card>
 
           <Card className="p-5">
-            <h3 className="mb-1.5 text-[15.5px] font-semibold">Which mandate?</h3>
+            <h3 className="mb-1.5 text-[16px] font-semibold">Which mandate?</h3>
             {positions.length ? (
               <>
                 <p className="mb-3 text-[13px] text-muted">
@@ -274,7 +274,7 @@ export function ImportTool({ mandates }: { mandates: Opt[] }) {
           </Card>
 
           <Card className="overflow-x-auto p-5">
-            <h3 className="mb-2.5 text-[15.5px] font-semibold">Preview</h3>
+            <h3 className="mb-2.5 text-[16px] font-semibold">Preview</h3>
             <table className="w-full text-[12px]">
               <thead>
                 <tr className="text-left text-muted">
@@ -318,7 +318,7 @@ export function ImportTool({ mandates }: { mandates: Opt[] }) {
 
       {results ? (
         <Card className="p-5">
-          <h3 className="mb-2.5 text-[15.5px] font-semibold">Done</h3>
+          <h3 className="mb-2.5 text-[16px] font-semibold">Done</h3>
           <p className="text-[13px]">
             <b>{count("imported")}</b> new · <b>{count("merged")}</b> matched to someone we had · <b className="text-warn">{count("needs_review")}</b> to review ·{" "}
             <b>{count("skipped")}</b> skipped (no name)

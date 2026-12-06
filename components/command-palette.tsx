@@ -91,7 +91,7 @@ export function CommandPalette() {
           <Avatar name={p.full_name} size={32} />
           <span className="min-w-0 flex-1">
             <b className="font-semibold">{p.full_name}</b>
-            <span className="block truncate text-[12.5px] text-muted">
+            <span className="block truncate text-[12px] text-muted">
               {[p.current_firm, p.pqe_today != null ? formatPqe(p.pqe_today) : null, p.phones[0] ? formatPhone(p.phones[0]) : null].filter(Boolean).join(" · ")}
             </span>
           </span>
@@ -169,7 +169,7 @@ export function CommandPalette() {
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="rounded-md bg-side px-1.5 py-0.5 font-sans text-[11px] text-muted">esc</kbd>
+          <kbd className="rounded-xl bg-side px-1.5 py-0.5 font-sans text-[12px] text-muted">esc</kbd>
         </div>
         <ul className="max-h-[60vh] overflow-y-auto p-2">
           {term.length >= 3 && people?.q !== term ? <li className="px-4 py-3 text-[13px] text-muted">Looking…</li> : null}

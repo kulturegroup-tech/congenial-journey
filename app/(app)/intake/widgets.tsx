@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, UploadCloud } from "lucide-react";
+import { FileText, Mail, MessageSquareText, Upload, UserRound } from "lucide-react";
+import { BRAND_NAME } from "@/lib/brand";
 import Link from "@/components/fast-link";
 import { Button, Input, Textarea } from "@/components/form";
 import { useToast } from "@/components/toast";
@@ -66,14 +67,10 @@ const stateText: Record<Item["state"], string> = {
   skipped: "Not added",
 };
 
-/** Drop one CV or fifty. Each is uploaded, put in the inbox and read, a few at a time. */
-export function InboxUploader() {
-  const input = useRef<HTMLInputElement>(null);
+/** Drop one CV or fifty. Each is uploaded, put in Intake and read, a few at a time. */
+function useCvUploads() {
   const [items, setItems] = useState<Item[]>([]);
-  const [over, setOver] = useState(false);
-  const busy = items.some((i) => i.state === "waiting" || i.state === "uploading" || i.state === "reading");
   const refresh = useCalmRefresh();
-
   const set = (key: string, patch: Partial<Item>) => setItems((all) => all.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
   async function take(files: File[]) {
@@ -112,10 +109,10 @@ export function InboxUploader() {
     );
     if (!uploaded.length) return;
 
-    // 2. Into the inbox, so nothing is lost if this page is closed before they're all read.
+    // 2. Into Intake, so nothing is lost if this page is closed before they're all read.
     const added = await addToInbox(uploaded.map(({ path, name, mime }) => ({ path, name, mime })));
     if (added.error || !added.ids) {
-      uploaded.forEach((u) => set(u.key, { state: "failed", note: added.error ?? "Couldn't add to the inbox." }));
+      uploaded.forEach((u) => set(u.key, { state: "failed", note: added.error ?? "Couldn't add it to Intake." }));
       return;
     }
     refresh();
@@ -131,49 +128,101 @@ export function InboxUploader() {
     });
   }
 
+  return { items, take };
+}
+
+function SourceIcon({ children }: { children: ReactNode }) {
+  return <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface text-accent">{children}</span>;
+}
+
+/** A way in that isn't built yet: shown, so people know it's coming. */
+function SoonTile({ icon, title, line }: { icon: ReactNode; title: string; line: string }) {
+  return (
+    <div className="flex min-h-[10.5rem] flex-col gap-2 rounded-3xl bg-side p-5">
+      <SourceIcon>{icon}</SourceIcon>
+      <p className="mt-1 text-[16px] font-semibold">{title}</p>
+      <p className="text-[13px] text-muted">{line}</p>
+      <span className="mt-auto self-start rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-medium text-muted ring-1 ring-line">Coming next</span>
+    </div>
+  );
+}
+
+/**
+ * The ways in: CVs, LinkedIn profiles, and what's coming (a Gmail label, a job post's comments).
+ * Opened from the Clipper (?from= or &pdf=), the LinkedIn panel is already open.
+ */
+export function IntakeSources({ from, pdf, team }: { from?: string; pdf?: string; team: Record<string, string> }) {
+  const { items, take } = useCvUploads();
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [linkedin, setLinkedin] = useState(!!(from || pdf));
+  const busy = items.some((i) => i.state === "waiting" || i.state === "uploading" || i.state === "reading");
   const done = items.filter((i) => i.state === "done").length;
   const failed = items.filter((i) => i.state === "failed").length;
 
   return (
-    <div className="space-y-3">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          take(Array.from(e.dataTransfer.files));
-        }}
-        className={`flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-8 py-10 text-center transition-colors ${over ? "border-accent bg-accent-soft/60" : "border-line bg-side/50"}`}
-      >
-        <UploadCloud size={28} strokeWidth={1.6} className="text-accent" />
-        <div>
-          <p className="text-[15px] font-medium">Drop CVs here</p>
-          <p className="mt-0.5 text-[13px] text-muted">PDF or Word (.docx), up to 10 MB each. One or many at once.</p>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="hidden"
-          onChange={(e) => {
-            take(Array.from(e.target.files ?? []));
-            e.target.value = "";
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
           }}
-        />
-        <Button variant="primary" onClick={() => input.current?.click()}>
-          Choose files
-        </Button>
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            void take(Array.from(e.dataTransfer.files));
+          }}
+          className={`flex min-h-[10.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-dashed p-5 transition-colors ${over ? "border-accent bg-accent-soft" : "border-accent/25 bg-mist"}`}
+        >
+          <SourceIcon>
+            <FileText size={18} strokeWidth={1.75} />
+          </SourceIcon>
+          <p className="mt-1 text-[16px] font-semibold">CVs</p>
+          <p className="text-[13px] text-muted">PDF or Word (.docx), one or fifty at a time. Drop them here.</p>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={(e) => {
+              void take(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+          />
+          <div className="mt-auto pt-1">
+            <Button size="sm" variant="primary" onClick={() => input.current?.click()}>
+              <Upload size={15} strokeWidth={2} />
+              Choose files
+            </Button>
+          </div>
+        </div>
+
+        <div className={`flex min-h-[10.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-dashed p-5 transition-colors ${linkedin ? "border-accent bg-accent-soft" : "border-accent/25 bg-accent-soft/70"}`}>
+          <SourceIcon>
+            <UserRound size={18} strokeWidth={1.75} />
+          </SourceIcon>
+          <p className="mt-1 text-[16px] font-semibold">LinkedIn profiles</p>
+          <p className="text-[13px] text-muted">Their own Save to PDF, or paste the page. {BRAND_NAME} never opens LinkedIn.</p>
+          <div className="mt-auto pt-1">
+            <Button size="sm" variant={linkedin ? "ghost" : "outline"} onClick={() => setLinkedin(!linkedin)}>
+              {linkedin ? "Close" : "Bring one in"}
+            </Button>
+          </div>
+        </div>
+
+        <SoonTile icon={<Mail size={18} strokeWidth={1.75} />} title="A Gmail label" line="CVs emailed to your careers address arrive here by themselves." />
+        <SoonTile icon={<MessageSquareText size={18} strokeWidth={1.75} />} title="Post comments" line="Paste the comments under a job post; every name and CV lands here." />
       </div>
+
+      {linkedin ? <LinkedinIntake from={from} pdf={pdf} team={team} /> : null}
 
       {items.length ? (
         <div className="rounded-3xl bg-surface p-4 ring-1 ring-line">
           <p className="mb-2 text-[13px] text-muted">
-            {busy ? `Working on ${items.length} file${items.length === 1 ? "" : "s"}. You can keep using Covaro in another tab.` : `${done} read${failed ? `, ${failed} couldn't be read` : ""}. Review each one below.`}
+            {busy ? `Working on ${items.length} file${items.length === 1 ? "" : "s"}. You can keep using ${BRAND_NAME} in another tab.` : `${done} read${failed ? `, ${failed} couldn't be read` : ""}. Check each one below.`}
           </p>
           <ul className="max-h-56 space-y-1 overflow-y-auto text-[13px]">
             {items.map((i) => (
@@ -192,6 +241,27 @@ export function InboxUploader() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Puts something removed from Intake back. */
+export function RestoreButton({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        const r = await restoreInboxCv(id);
+        setBusy(false);
+        if (r.error) toast({ message: r.error });
+      }}
+    >
+      {busy ? "Putting back…" : "Put back"}
+    </Button>
   );
 }
 
@@ -239,7 +309,7 @@ export function DiscardButton({ id, name }: { id: string; name: string }) {
         setBusy(false);
         if (r.error) return toast({ message: r.error });
         toast({
-          message: `Removed ${name} from the inbox.`,
+          message: `Removed ${name} from Intake.`,
           action: {
             label: "Undo",
             onClick: async () => {
@@ -403,7 +473,7 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
     const r = await readOne(id);
     if (r.error) {
       setBusy(null);
-      setErr(`${r.error} It's in the inbox below; you can add them by hand from there.`);
+      setErr(`${r.error} It's in the list below; you can add them by hand from there.`);
       router.refresh();
       return;
     }
@@ -426,7 +496,7 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
     const id = added.ids?.[0];
     if (added.error || !id) {
       setBusy(null);
-      return setErr(added.error ?? "Couldn't add it to the inbox.");
+      return setErr(added.error ?? "Couldn't add it to Intake.");
     }
     await readAndOpen(id);
   }
@@ -446,8 +516,8 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
   return (
     <section className="rounded-3xl bg-surface p-5 ring-1 ring-line">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[16.5px] font-semibold">From LinkedIn</h2>
-        <p className="text-[12.5px] text-muted">Covaro never opens LinkedIn. You bring the profile in; AI reads it; you check and add.</p>
+        <h2 className="text-[16px] font-semibold">From LinkedIn</h2>
+        <p className="text-[12px] text-muted">You bring the profile in; Intake reads it; you check and add.</p>
       </div>
 
       <form
@@ -465,14 +535,14 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
           aria-label="LinkedIn profile address"
         />
         <Button type="submit" size="sm" variant="secondary" disabled={checking || !url.trim()}>
-          {checking ? "Checking…" : "Already in Covaro?"}
+          {checking ? "Checking…" : `Already in ${BRAND_NAME}?`}
         </Button>
       </form>
       {check ? (
         m ? (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-clay/60 px-4 py-2.5 text-[13.5px]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-clay/60 px-4 py-2.5 text-[14px]">
             <span>
-              Already in Covaro:{" "}
+              Already in {BRAND_NAME}:{" "}
               <Link href={`/candidates/${m.id}`} className="font-semibold hover:text-accent">
                 {m.full_name}
               </Link>
@@ -489,10 +559,10 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
                   .join(" · ")}
               </span>
             </span>
-            <span className="text-[12.5px] text-muted">A PDF or paste below updates them instead of adding them twice.</span>
+            <span className="text-[12px] text-muted">A PDF or paste below updates them instead of adding them twice.</span>
           </div>
         ) : (
-          <p className="mt-2.5 rounded-2xl bg-accent-soft px-4 py-2.5 text-[13.5px]">Not in Covaro yet. Bring the profile in below and AI fills in the rest.</p>
+          <p className="mt-2.5 rounded-2xl bg-accent-soft px-4 py-2.5 text-[14px]">Not in {BRAND_NAME} yet. Bring the profile in below and Intake fills in the rest.</p>
         )
       ) : null}
 
@@ -511,7 +581,7 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
           className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-5 py-6 text-center transition-colors ${over || pdf ? "border-accent bg-accent-soft/60" : "border-line bg-side/50"}`}
         >
           <p className="text-[14px] font-medium">{pdf ? `Drop ${pdf} here` : "Drop their LinkedIn PDF"}</p>
-          <p className="text-[12.5px] text-muted">
+          <p className="text-[12px] text-muted">
             {pdf ? "It's in Chrome's downloads: drag it in from there." : "On their profile: More (or Resources), then Save to PDF. LinkedIn allows 100 a month."}
           </p>
           <input

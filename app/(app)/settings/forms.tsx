@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useToast } from "@/components/toast";
 import { createClient } from "@/lib/supabase/client";
-import { Button, ButtonAnchor, Dialog, Field, FormMessage, Input, SubmitButton, Textarea } from "@/components/form";
+import { Button, ButtonAnchor, Dialog, Field, FormMessage, Input, SubmitButton, Textarea, TextButton } from "@/components/form";
 import type { ActionState } from "@/lib/forms";
 import { useSearchParams } from "next/navigation";
 import { addPracticeArea, changeMyPin, disconnectGoogle, saveFirmSettings, saveMember, setCalendarSync, setCvReading, setLogo, setMemberActive } from "./actions";
@@ -16,9 +16,9 @@ export function MemberDialog({ member }: { member?: { full_name: string; email: 
       title={member ? `Edit ${member.full_name}` : "Add team member"}
       trigger={(open) =>
         member ? (
-          <button type="button" onClick={open} className="text-[12px] text-accent hover:underline">
+          <TextButton onClick={open}>
             Edit / reset PIN
-          </button>
+          </TextButton>
         ) : (
           <Button variant="primary" size="sm" onClick={open}>
             Add member
@@ -237,7 +237,7 @@ export function LogoForm({ path, canEdit }: { path: string | null; canEdit: bool
     setBusy(false);
     if (r.error) return setErr(r.error);
     if (path) await storage.remove([path]); // the old one; harmless if it fails
-    toast({ message: "Logo updated. New cover pages use it." });
+    toast({ message: "Logo updated. New Briefs use it." });
   }
 
   async function remove() {
@@ -248,7 +248,7 @@ export function LogoForm({ path, canEdit }: { path: string | null; canEdit: bool
     if (r.error) return setErr(r.error);
     setUrl(null);
     toast({
-      message: "Logo removed. Cover pages show the firm name instead.",
+      message: "Logo removed. Briefs show the firm name instead.",
       action: { label: "Undo", onClick: async () => void (await setLogo(path)) },
     });
   }
@@ -265,7 +265,7 @@ export function LogoForm({ path, canEdit }: { path: string | null; canEdit: bool
       </div>
       <div className="space-y-2 text-[13px]">
         <p className="max-w-md text-muted">
-          Goes at the top of the cover page put in front of a shared CV. PNG or JPG under 2 MB; a wide version on a white or clear background looks best.
+          Goes at the top of the Brief, the one page put in front of a shared CV. PNG or JPG under 2 MB; a wide version on a white or clear background looks best.
         </p>
         {canEdit ? (
           <div className="flex items-center gap-2">
@@ -324,7 +324,7 @@ export function GoogleConnect({
   const [err, setErr] = useState<string | null>(null);
   const connected = mine?.status === "connected";
   return (
-    <div className="space-y-2 text-[13.5px]">
+    <div className="space-y-2 text-[14px]">
       {note ? <p className={note.ok ? "text-ok" : "text-danger"}>{note.text}</p> : null}
       {connected ? (
         <div className="flex flex-wrap items-center gap-3">

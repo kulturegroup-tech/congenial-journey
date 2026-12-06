@@ -4,7 +4,7 @@ Brings a LinkedIn profile into the firm's own Covaro. Built so that nothing abou
 
 ## What it does
 
-- **On someone's LinkedIn profile, click the Covaro button.** Covaro opens its From LinkedIn page (`/candidates/inbox?from=<profile>`) and says at once whether that person is already in Covaro: owner, last call, mandates they're on.
+- **On someone's LinkedIn profile, click the Covaro button.** Covaro opens Intake with its LinkedIn panel (`/intake?from=<profile>`) and says at once whether that person is already in Covaro: owner, last call, mandates they're on.
 - **LinkedIn's own Save to PDF.** When a PDF from LinkedIn finishes downloading, the extension opens the same page (`&pdf=<file name>`), ready for that file. The person drops it in (or pastes the page instead). AI reads it like a CV, Covaro checks for duplicates and shows which open mandates fit, and a person clicks Add.
 
 ## What it never does

@@ -17,6 +17,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <Providers>
       <div className="flex min-h-screen">
         <Sidebar
+          badges={{
+            "/intake": (
+              <Suspense fallback={null}>
+                <IntakeCount />
+              </Suspense>
+            ),
+          }}
           top={
             <Suspense fallback={null}>
               <Bell />
@@ -108,4 +115,14 @@ async function Bell() {
       .is("read_at", null),
   ]);
   return <BellMenu notes={data ?? []} unread={count ?? 0} />;
+}
+
+/** How many things in Intake wait for someone: read and ready, couldn't be read, or not read yet. */
+async function IntakeCount() {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const { count } = await supabase.from("cv_inbox").select("id", { count: "exact", head: true }).in("status", ["ready", "failed", "uploaded"]);
+  return count ? (
+    <span className="ml-auto grid h-5 min-w-[22px] place-items-center rounded-full bg-sage px-1.5 text-[12px] font-semibold tabular-nums text-hero">{count > 99 ? "99+" : count}</span>
+  ) : null;
 }

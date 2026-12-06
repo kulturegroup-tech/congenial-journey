@@ -4,7 +4,7 @@
 import Link from "@/components/fast-link";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { X } from "lucide-react";
+import { PenTool, TriangleAlert, X } from "lucide-react";
 import type { ActionState } from "@/lib/forms";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -13,13 +13,46 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 export const inputClass =
   "w-full rounded-xl border border-transparent bg-canvas px-3.5 py-2.5 outline-none transition-[background,border-color,box-shadow] duration-150 placeholder:text-faint hover:bg-side focus:border-accent/30 focus:bg-surface focus:shadow-[0_0_0_4px_rgb(36_69_58/0.08)] disabled:opacity-60";
 
-export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+/** A button that reads as a link: small accent text, underlined on hover. For quiet actions beside other text. */
+export function TextButton({ className, ...props }: ComponentProps<"button">) {
+  return <button type="button" {...props} className={cx("text-[12px] font-medium text-accent hover:underline disabled:opacity-50", className)} />;
+}
+
+/**
+ * What the AI did with a field: "drafted" (it filled it in) or { check } (it couldn't, and says why).
+ * Either shows dashed until the person types in the field, then the field is theirs.
+ */
+export type AiMark = "drafted" | { check: string };
+
+export function Field({ label, hint, children, className, ai }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; ai?: AiMark }) {
+  const [edited, setEdited] = useState(false);
+  const mark = ai && !edited ? (ai === "drafted" ? "drafted" : "check") : undefined;
   return (
-    <label className={cx("block", className)}>
-      <span className="mb-1.5 block text-[13px] font-medium text-ink/80">{label}</span>
+    <label className={cx("block", className)} data-ai={mark} onInputCapture={ai ? () => setEdited(true) : undefined}>
+      <span className="mb-1.5 flex items-center justify-between gap-2 text-[13px] font-medium text-ink/80">
+        <span>{label}</span>
+        {ai ? <AiTag ai={ai} edited={edited} /> : null}
+      </span>
       {children}
+      {mark === "check" && typeof ai === "object" ? <span className="mt-1.5 block text-[12px] text-warn">{ai.check}</span> : null}
       {hint ? <span className="mt-1.5 block text-[12px] text-muted">{hint}</span> : null}
     </label>
+  );
+}
+
+/** The one mark for anything the AI wrote: a nib, never sparkles. */
+export function AiTag({ ai = "drafted", edited = false }: { ai?: AiMark; edited?: boolean }) {
+  if (edited) return <span className="text-[12px] font-normal text-faint">Edited</span>;
+  return ai === "drafted" ? (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-draft-ink">
+      <PenTool size={12} strokeWidth={2} aria-hidden />
+      Drafted
+    </span>
+  ) : (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-warn">
+      <TriangleAlert size={12} strokeWidth={2} aria-hidden />
+      Check this
+    </span>
   );
 }
 
@@ -146,7 +179,7 @@ export function Dialog({
         onClose={() => setOpen(false)}
         onClick={(e) => e.target === ref.current && setOpen(false)}
         className={cx(
-          "sheet mx-auto mb-0 mt-auto max-h-[90vh] w-full overflow-y-auto rounded-t-[28px] bg-surface p-0 text-ink shadow-[0_-12px_48px_-16px_rgb(29_42_36/0.35)]",
+          "sheet mx-auto mb-0 mt-auto max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-surface p-0 text-ink shadow-[0_-12px_48px_-16px_rgb(29_42_36/0.35)]",
           wide ? "max-w-3xl" : "max-w-xl",
         )}
       >
@@ -154,7 +187,7 @@ export function Dialog({
           <div className="px-7 pb-8 pt-3">
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line" />
             <div className="mb-5 flex items-start justify-between gap-4">
-              <h2 className="font-display text-[30px] leading-tight">{title}</h2>
+              <h2 className="font-display text-[28px] leading-tight">{title}</h2>
               <button type="button" onClick={() => setOpen(false)} className="state grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted" aria-label="Close">
                 <X size={18} strokeWidth={1.8} />
               </button>

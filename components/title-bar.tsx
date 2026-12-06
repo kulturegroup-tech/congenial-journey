@@ -19,7 +19,7 @@ export function TitleBar({ title }: { title: string }) {
       }`}
     >
       <span
-        className={`text-[15px] font-semibold transition-transform duration-500 [transition-timing-function:var(--ease-spring)] ${shown ? "translate-y-0" : "translate-y-1.5"}`}
+        className={`text-[16px] font-semibold transition-transform duration-500 [transition-timing-function:var(--ease-spring)] ${shown ? "translate-y-0" : "translate-y-1.5"}`}
       >
         {title}
       </span>

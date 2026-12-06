@@ -152,7 +152,7 @@ export function MandateForm({
         ) : theirs.length ? (
           <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
             {theirs.map((c) => (
-              <label key={c.id} className="flex cursor-pointer items-center gap-2 text-[13.5px]">
+              <label key={c.id} className="flex cursor-pointer items-center gap-2 text-[14px]">
                 <input
                   type="checkbox"
                   checked={picked.includes(c.id)}
@@ -162,7 +162,7 @@ export function MandateForm({
                 <span>
                   {c.name}
                   <span className="text-muted"> · {CONTACT_ROLE[c.role] ?? c.role}</span>
-                  {picked[0] === c.id ? <span className="ml-1.5 text-[11.5px] font-medium text-accent">main</span> : null}
+                  {picked[0] === c.id ? <span className="ml-1.5 text-[12px] font-medium text-accent">main</span> : null}
                 </span>
               </label>
             ))}

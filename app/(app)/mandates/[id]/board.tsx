@@ -149,7 +149,7 @@ export function Board({ entries, exitReasons }: { entries: Entry[]; exitReasons:
           return (
             <section key={ph.key} className={`rounded-3xl p-3 ${phaseTone[pi]}`}>
               <header className="flex items-baseline justify-between px-2 pb-2 pt-1">
-                <h3 className="text-[15.5px] font-semibold">{ph.label}</h3>
+                <h3 className="text-[16px] font-semibold">{ph.label}</h3>
                 <span className="text-[13px] tabular-nums text-muted">{inPhase.length || ""}</span>
               </header>
               {!inPhase.length && !dragId ? <p className="rounded-2xl bg-white/50 px-3 py-6 text-center text-[13px] text-muted">No one here yet</p> : null}
@@ -162,7 +162,7 @@ export function Board({ entries, exitReasons }: { entries: Entry[]; exitReasons:
                     {...zone(st)}
                     className={`mb-1.5 rounded-2xl p-1 transition-colors ${over === st ? "bg-white/80 ring-2 ring-accent/40" : dragId ? "bg-white/30" : ""}`}
                   >
-                    <p className="flex items-baseline gap-1.5 px-2 pb-1.5 pt-1 text-[12.5px] font-medium text-ink/65">
+                    <p className="flex items-baseline gap-1.5 px-2 pb-1.5 pt-1 text-[12px] font-medium text-ink/65">
                       {stageLabel(st)}
                       <span className="tabular-nums text-ink/40">{cards.length || ""}</span>
                     </p>
@@ -305,7 +305,7 @@ function Card({
           <p className="truncate text-[12px] text-muted">{[e.firm, e.pqe != null ? formatPqe(e.pqe) : null].filter(Boolean).join(" · ") || "No firm recorded"}</p>
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-muted">
+      <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-muted">
         <span className="swap justify-items-start">
           <span className="swap-out flex items-center gap-2">
             <span className={e.days_in_stage >= 7 ? "font-medium text-warn" : ""}>{e.days_in_stage ? `${e.days_in_stage}d here` : "New today"}</span>

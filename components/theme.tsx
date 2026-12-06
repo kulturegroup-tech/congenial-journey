@@ -73,7 +73,7 @@ export function AppearancePicker() {
           role="radio"
           aria-checked={pref === c.value}
           onClick={() => setPref(c.value)}
-          className={`state rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-colors ${pref === c.value ? "bg-surface text-ink shadow-[0_1px_2px_rgb(29_42_36/0.12)]" : "text-muted hover:text-ink"}`}
+          className={`state rounded-full px-4 py-1.5 text-[14px] font-medium transition-colors ${pref === c.value ? "bg-surface text-ink shadow-[0_1px_2px_rgb(29_42_36/0.12)]" : "text-muted hover:text-ink"}`}
         >
           {c.label}
         </button>

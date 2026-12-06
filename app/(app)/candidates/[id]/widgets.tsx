@@ -185,7 +185,7 @@ export function AddPrior({ candidateId, firms }: { candidateId: string; firms: s
       {(close) => (
         <ActionForm action={addPriorApplication} submit="Save" onDone={close}>
           <input type="hidden" name="candidate_id" value={candidateId} />
-          <p className="text-[13px] text-muted">Used by the duplicate check before we share their CV with that firm.</p>
+          <p className="text-[13px] text-muted">Used by the conflict check before we share their CV with that firm.</p>
           <Field label="Firm">
             <Input name="firm" list="prior-firms" required autoComplete="off" />
             <datalist id="prior-firms">

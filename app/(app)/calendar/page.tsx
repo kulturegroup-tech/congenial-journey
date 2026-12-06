@@ -17,17 +17,17 @@ type Kind = "call" | "interview" | "follow" | "join" | "pay" | "replace";
 type Ev = { key: string; day: string; at?: string; kind: Kind; title: string; sub: string; href: string; done?: boolean; person?: { id: string; name: string } };
 
 const kinds: { kind: Kind; label: string; dot: string }[] = [
-  { kind: "call", label: "Calls", dot: "bg-[#5b7f9c]" },
+  { kind: "call", label: "Calls", dot: "bg-mist-ink" },
   { kind: "interview", label: "Interviews", dot: "bg-lilac-ink" },
   { kind: "join", label: "Joinings", dot: "bg-hero dark:bg-ok" },
-  { kind: "follow", label: "Follow-ups", dot: "bg-[#c28766]" },
-  { kind: "pay", label: "Payments due", dot: "bg-[#b59a55]" },
+  { kind: "follow", label: "Follow-ups", dot: "bg-clay-ink" },
+  { kind: "pay", label: "Payments due", dot: "bg-sand-ink" },
 ];
 const evStyle: Record<Kind, string> = {
-  call: "bg-mist before:bg-[#5b7f9c]",
+  call: "bg-mist before:bg-mist-ink",
   interview: "bg-lilac before:bg-lilac-ink",
-  follow: "bg-clay before:bg-[#c28766]",
-  pay: "bg-sand before:bg-[#b59a55]",
+  follow: "bg-clay before:bg-clay-ink",
+  pay: "bg-sand before:bg-sand-ink",
   replace: "bg-white ring-1 ring-line before:bg-faint",
   join: "bg-hero text-on-hero before:hidden",
 };
@@ -175,8 +175,8 @@ async function CalendarScreen({ searchParams }: { searchParams: SP }) {
     <div className="px-10 pb-28 pt-10">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="font-display text-[48px] leading-none tracking-[-0.01em]">{title}</h1>
-          <p className="mt-3 text-[15px] text-muted">{summary || "Nothing booked."}</p>
+          <h1 className="font-display text-[44px] leading-none tracking-[-0.01em]">{title}</h1>
+          <p className="mt-3 text-[16px] text-muted">{summary || "Nothing booked."}</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex rounded-full bg-side p-1">
@@ -202,7 +202,7 @@ async function CalendarScreen({ searchParams }: { searchParams: SP }) {
 
       <div className="mb-4 mt-7 flex flex-wrap items-center gap-2">
         {kinds.map((k) => (
-          <span key={k.kind} className="inline-flex items-center gap-2 rounded-full bg-side px-3 py-1.5 text-[12.5px] font-medium">
+          <span key={k.kind} className="inline-flex items-center gap-2 rounded-full bg-side px-3 py-1.5 text-[12px] font-medium">
             <span className={`h-2 w-2 rounded-full ${k.dot}`} />
             {k.label}
           </span>
@@ -218,7 +218,7 @@ async function CalendarScreen({ searchParams }: { searchParams: SP }) {
       {view === "month" ? (
         <div className="grid grid-cols-7 gap-1.5">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => (
-            <div key={w} className="px-2 pb-1 text-[12.5px] font-medium text-muted">
+            <div key={w} className="px-2 pb-1 text-[12px] font-medium text-muted">
               {w}
             </div>
           ))}
@@ -233,12 +233,12 @@ async function CalendarScreen({ searchParams }: { searchParams: SP }) {
               >
                 <span className={`mb-1 block px-1 text-[13px] font-semibold ${day === today ? "text-accent" : ""}`}>{Number(day.slice(8))}</span>
                 {list.slice(0, 3).map((e) => (
-                  <span key={e.key} className={`mb-1 block truncate rounded-lg px-2 py-0.5 text-[11.5px] font-medium ${e.kind === "join" ? "bg-hero text-on-hero" : e.kind === "interview" ? "bg-lilac" : e.kind === "follow" ? "bg-clay" : e.kind === "pay" ? "bg-sand" : "bg-mist"} ${e.done ? "opacity-50" : ""}`}>
+                  <span key={e.key} className={`mb-1 block truncate rounded-xl px-2 py-0.5 text-[12px] font-medium ${e.kind === "join" ? "bg-hero text-on-hero" : e.kind === "interview" ? "bg-lilac" : e.kind === "follow" ? "bg-clay" : e.kind === "pay" ? "bg-sand" : "bg-mist"} ${e.done ? "opacity-50" : ""}`}>
                     {e.at ? `${formatTime(e.at)} ` : ""}
                     {e.title}
                   </span>
                 ))}
-                {list.length > 3 ? <span className="px-1 text-[11.5px] text-muted">{list.length - 3} more</span> : null}
+                {list.length > 3 ? <span className="px-1 text-[12px] text-muted">{list.length - 3} more</span> : null}
               </Link>
             );
           })}
@@ -252,20 +252,20 @@ async function CalendarScreen({ searchParams }: { searchParams: SP }) {
               <div key={day} className={`min-h-[480px] rounded-3xl p-2.5 transition-colors ${isToday ? "bg-surface ring-[1.5px] ring-ink" : "bg-side hover:bg-line/50"}`}>
                 <Link href={href({ view: "day", d: day })} className="flex items-baseline gap-1.5 px-1.5 pb-3 pt-1">
                   <span className="text-[13px] font-medium text-muted">{formatLongDay(day).split(" ")[0].slice(0, view === "day" ? 20 : 3)}</span>
-                  <b className="text-[22px] font-semibold">{Number(day.slice(8))}</b>
-                  {isToday ? <span className="ml-auto rounded-full bg-sage px-2 py-0.5 text-[11.5px] font-semibold text-hero">Today</span> : null}
+                  <b className="text-[20px] font-semibold">{Number(day.slice(8))}</b>
+                  {isToday ? <span className="ml-auto rounded-full bg-sage px-2 py-0.5 text-[12px] font-semibold text-hero">Today</span> : null}
                 </Link>
                 {list.length ? (
                   list.map((e) => <Event key={e.key} e={e} />)
                 ) : (
-                  <p className="px-2 text-[12.5px] text-muted">Nothing planned</p>
+                  <p className="px-2 text-[12px] text-muted">Nothing planned</p>
                 )}
               </div>
             );
           })}
         </div>
       )}
-      <p className="mt-6 text-[12.5px] text-muted">
+      <p className="mt-6 text-[12px] text-muted">
         Calls come from bookings on candidate profiles. Interviews appear when you add the date while moving someone to Interview, Assignment or Final round.
       </p>
     </div>
@@ -279,9 +279,9 @@ function Event({ e }: { e: Ev }) {
       className={`relative mb-2 block rounded-2xl py-2.5 pl-4 pr-3 transition-[transform,box-shadow] duration-500 [transition-timing-function:var(--ease-spring)] before:absolute before:bottom-2.5 before:left-1.5 before:top-2.5 before:w-[3px] before:rounded-full hover:-translate-y-0.5 hover:shadow-[0_14px_26px_-16px_rgb(29_42_36/0.45)] ${evStyle[e.kind]} ${e.done ? "opacity-55" : ""}`}
     >
       {e.kind === "join" ? <PartyPopper size={16} className="mb-1 text-sage" /> : null}
-      {e.at ? <span className={`block text-[11.5px] font-semibold ${e.kind === "join" ? "text-white/70" : "text-muted"}`}>{formatTime(e.at)}</span> : null}
+      {e.at ? <span className={`block text-[12px] font-semibold ${e.kind === "join" ? "text-white/70" : "text-muted"}`}>{formatTime(e.at)}</span> : null}
       <b className="block text-[13px] font-semibold leading-snug">{e.title}</b>
-      <small className={`mt-0.5 block text-[11.5px] leading-snug ${e.kind === "join" ? "text-white/70" : "text-muted"}`}>{e.sub}</small>
+      <small className={`mt-0.5 block text-[12px] leading-snug ${e.kind === "join" ? "text-white/70" : "text-muted"}`}>{e.sub}</small>
     </Link>
   );
   return e.person ? <PersonRow person={e.person}>{body}</PersonRow> : body;

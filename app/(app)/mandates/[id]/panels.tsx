@@ -74,7 +74,7 @@ export function Matches({ mandateId, matches }: { mandateId: string; matches: Ma
   const [pending, start] = useTransition();
   const toast = useToast();
   if (!matches.length)
-    return <p className="rounded-2xl bg-white/60 px-4 py-4 text-[13px] text-ink/70">Nobody fits yet. What people tell you on screening calls (firms, cities, roles they want) feeds this list.</p>;
+    return <p className="rounded-xl bg-white/60 px-4 py-4 text-[13px] text-ink/70">What people tell you on screening calls (the firms, cities and roles they want) feeds Recall.</p>;
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   const add = (ids: string[]) =>
     start(async () => {
@@ -103,21 +103,27 @@ export function Matches({ mandateId, matches }: { mandateId: string; matches: Ma
                     </Link>
                     <span className="text-[12px] text-muted">{m.pqe_today != null ? formatPqe(m.pqe_today) : ""}</span>
                   </span>
-                  <span className="block text-[12px] text-ink/70">{m.reasons.join(" · ")}</span>
-                  <span className="block text-[11.5px] text-muted">{m.last_called_at ? `${m.last_by ?? "Someone"} spoke to them ${ago(m.last_called_at)}` : "Never called"}</span>
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {m.reasons.map((r) => (
+                      <span key={r} className={`rounded-full px-2 py-0.5 text-[12px] ${r.startsWith("Asked for") ? "bg-accent-soft text-accent" : "bg-surface text-ink/70 ring-1 ring-line"}`}>
+                        {r}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="mt-1 block text-[12px] text-muted">{m.last_called_at ? `${m.last_by ?? "Someone"} spoke to them ${ago(m.last_called_at)}` : "Never called"}</span>
                 </span>
               </label>
             </li>
           );
         })}
       </ul>
-      <div className="mt-3 flex items-center gap-2">
-        <Button variant="primary" size="sm" disabled={!picked.length || pending} onClick={() => add(picked)}>
-          {picked.length ? `Add ${picked.length}` : "Tick people to add"}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="primary" size="sm" disabled={pending} onClick={() => add(picked.length ? picked : matches.map((m) => m.candidate_id))}>
+          {picked.length ? `Add ${picked.length} to Yet to speak` : matches.length > 1 ? `Add all ${matches.length} to Yet to speak` : "Add to Yet to speak"}
         </Button>
-        {matches.length > 1 ? (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => add(matches.map((m) => m.candidate_id))}>
-            Add all {matches.length}
+        {picked.length ? (
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => setPicked([])}>
+            Clear
           </Button>
         ) : null}
       </div>
@@ -167,7 +173,7 @@ export function AddCandidate({ mandateId }: { mandateId: string }) {
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
                 placeholder="Name, phone, email or LinkedIn link"
-                className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+                className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint"
               />
             </div>
             <ul className="max-h-80 overflow-y-auto p-2">
@@ -176,7 +182,7 @@ export function AddCandidate({ mandateId }: { mandateId: string }) {
                   <Avatar name={h.full_name} size={32} />
                   <span className="flex-1">
                     <b className="font-semibold">{h.full_name}</b>
-                    <span className="block text-[12.5px] text-muted">{[h.current_firm, h.pqe_today != null ? formatPqe(h.pqe_today) : null].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-[12px] text-muted">{[h.current_firm, h.pqe_today != null ? formatPqe(h.pqe_today) : null].filter(Boolean).join(" · ")}</span>
                   </span>
                   <Button
                     size="sm"

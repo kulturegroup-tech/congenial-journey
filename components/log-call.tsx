@@ -27,7 +27,7 @@ export function LogCallButton() {
         data-ripple
         data-variant="primary"
         onClick={() => setOpen(true)}
-        className="log-call-fab state btn-fill no-print fixed bottom-7 right-8 z-40 flex h-14 items-center gap-2.5 overflow-hidden rounded-[20px] bg-accent pl-5 pr-6 text-[14.5px] font-semibold text-white shadow-[0_10px_28px_-12px_rgb(36_69_58/0.7)] transition-[border-radius] duration-500 [transition-timing-function:var(--ease-spring)] active:rounded-2xl"
+        className="log-call-fab state btn-fill no-print fixed bottom-7 right-8 z-40 flex h-14 items-center gap-2.5 overflow-hidden rounded-3xl bg-accent pl-5 pr-6 text-[14px] font-semibold text-white shadow-[0_10px_28px_-12px_rgb(36_69_58/0.7)] transition-[border-radius] duration-500 [transition-timing-function:var(--ease-spring)] active:rounded-2xl"
       >
         <PhoneCall size={18} strokeWidth={1.9} />
         Log a call
@@ -75,7 +75,7 @@ function Pick({ close }: { close: () => void }) {
               <Avatar name={h.full_name} size={32} />
               <span className="flex-1">
                 <b className="font-semibold">{h.full_name}</b>
-                <span className="block text-[12.5px] text-muted">{[h.current_firm, h.pqe_today != null ? formatPqe(h.pqe_today) : null].filter(Boolean).join(" · ")}</span>
+                <span className="block text-[12px] text-muted">{[h.current_firm, h.pqe_today != null ? formatPqe(h.pqe_today) : null].filter(Boolean).join(" · ")}</span>
               </span>
             </button>
           </li>

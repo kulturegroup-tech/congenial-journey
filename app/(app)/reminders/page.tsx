@@ -58,7 +58,7 @@ export default function RemindersPage() {
       <PageHeader title="Reminders" description="Everything that needs someone today: calls, follow-ups, stale mandates, invoices and payments." />
       <Page>
         <section className="mb-8">
-          <h2 className="mb-1 text-[15px] font-semibold">Past candidates who fit new mandates</h2>
+          <h2 className="mb-1 text-[16px] font-semibold">Recall: past candidates who fit new mandates</h2>
           <p className="mb-3 text-muted">
             When a mandate opens or reopens, people we spoke to before are matched on the firm they asked for, practice
             area, city and PQE as of today. The alert goes to whoever spoke to them.
@@ -67,7 +67,7 @@ export default function RemindersPage() {
             <ReengagementList />
           </Suspense>
         </section>
-        <h2 className="mb-3 text-[15px] font-semibold">Needs attention</h2>
+        <h2 className="mb-3 text-[16px] font-semibold">Needs attention</h2>
         <Suspense fallback={<TableSkeleton />}>
           <ReminderList />
         </Suspense>

@@ -1,5 +1,17 @@
 # Covaro sales notes
 
+## The features, by name (6 Dec 2026)
+
+Say what each one does, never "our AI":
+
+- **Intake**: drop anything, get a candidate. CVs and LinkedIn profiles today; a Gmail label and a job post's comments next. It reads, runs the conflict check and says which open mandates they fit. You check and add.
+- **Brief**: the one page a partner actually reads. 3 or 4 lines on what stands out, on the firm's own cover page in front of the CV.
+- **Recall**: the firm's memory, working. When a mandate opens, it brings back people you've already spoken to who fit, and says why.
+- **Conflict check**: never send a CV twice. Before a CV leaves, it checks whether it already reached that client in the cooling-off period, by any route.
+- **Client Room**: a private room for each client contact, with the shortlist, their feedback and an Excel export. The firm's name on it, never ours.
+
+Anything the AI wrote is marked with a small nib and stays a draft until a person confirms it. That's the honest answer to "can we trust it?".
+
 ## LinkedIn: Covaro never reads it, on purpose (decided 6 Dec 2026)
 
 **Say it like this:** "Covaro never reads or automates LinkedIn, so it can't get your account restricted. You bring a

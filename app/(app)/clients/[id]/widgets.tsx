@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { Button, Dialog, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/form";
+import { Button, Dialog, Field, FormMessage, Input, Select, SubmitButton, Textarea, TextButton } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import type { ActionState } from "@/lib/forms";
 import { agreementLink, attachAgreementFile, deleteContact, portalNewCode, portalTurnOff, portalTurnOn, saveAgreement, saveContact } from "../actions";
@@ -35,9 +35,9 @@ export function ContactDialog({ clientId, contact }: { clientId: string; contact
       title={contact ? `Edit ${contact.name}` : "Add contact"}
       trigger={(open) =>
         contact ? (
-          <button type="button" onClick={open} className="text-[12px] text-accent hover:underline">
+          <TextButton onClick={open}>
             Edit
-          </button>
+          </TextButton>
         ) : (
           <Button size="sm" variant="ghost" onClick={open}>
             + Add
@@ -136,9 +136,9 @@ export function AgreementDialog({ clientId, agreement, label }: { clientId: stri
       title={agreement ? "Edit agreement" : "Add agreement"}
       trigger={(open) =>
         agreement ? (
-          <button type="button" onClick={open} className="text-[12px] text-accent hover:underline">
+          <TextButton onClick={open}>
             Edit
-          </button>
+          </TextButton>
         ) : (
           <Button size="sm" variant={label ? "primary" : "ghost"} onClick={open}>
             {label ?? "+ Add"}
@@ -186,18 +186,15 @@ export function AgreementFile({ clientId, agreementId, hasFile }: { clientId: st
   return (
     <span className="inline-flex items-center gap-3">
       {hasFile ? (
-        <button
-          type="button"
-          onClick={async () => setErr(await openFile(() => agreementLink(agreementId)))}
-          className="text-[12px] text-accent hover:underline"
-        >
+        <TextButton
+          onClick={async () => setErr(await openFile(() => agreementLink(agreementId)))}>
           Signed copy ↗
-        </button>
+        </TextButton>
       ) : null}
       <input ref={input} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="text-[12px] text-accent hover:underline">
+      <TextButton disabled={busy} onClick={() => input.current?.click()}>
         {busy ? "Uploading…" : hasFile ? "Replace PDF" : "Upload signed PDF"}
-      </button>
+      </TextButton>
       {err ? <span className="text-[12px] text-danger">{err}</span> : null}
     </span>
   );
@@ -211,24 +208,24 @@ const portalUrl = (token: string) => `${typeof window === "undefined" ? "" : win
 
 function portalStatus(a: PortalRow | null) {
   if (!a) return null;
-  if (a.turned_off_at) return "Portal off";
-  return `Portal on · ${a.last_seen_at ? `last opened ${ago(a.last_seen_at)}` : "not opened yet"}`;
+  if (a.turned_off_at) return "Client Room closed";
+  return `Client Room open · ${a.last_seen_at ? `last opened ${ago(a.last_seen_at)}` : "not opened yet"}`;
 }
 
 /** A contact's portal: who can see it, and for admins, turning it on, new codes and turning it off. */
 export function PortalAccess({ contact, access, isAdmin, onRoles }: { contact: { id: string; name: string }; access: PortalRow | null; isAdmin: boolean; onRoles: number }) {
   const status = portalStatus(access);
   if (!isAdmin) {
-    if (status) return <span className="block text-[12.5px] text-muted">{status}</span>;
+    if (status) return <span className="block text-[12px] text-muted">{status}</span>;
     // Only admins hand out portal access; say so where it could matter, so the feature isn't invisible.
-    return onRoles > 0 ? <span className="block text-[12.5px] text-faint">No client portal yet · an admin can turn it on</span> : null;
+    return onRoles > 0 ? <span className="block text-[12px] text-faint">No Client Room yet · an admin can open one</span> : null;
   }
   return (
     <Dialog
-      title={`Client portal for ${contact.name}`}
+      title={`Client Room for ${contact.name}`}
       trigger={(open) => (
-        <button type="button" onClick={open} className="block text-left text-[12.5px] text-accent hover:underline">
-          {status ? `${status} · Manage` : "Give portal access"}
+        <button type="button" onClick={open} className="block text-left text-[12px] text-accent hover:underline">
+          {status ? `${status} · Manage` : "Open a Client Room"}
         </button>
       )}
     >
@@ -281,7 +278,7 @@ function PortalPanel({ contact, access, onRoles, close }: { contact: { id: strin
     : "";
 
   return (
-    <div className="space-y-4 text-[13.5px]">
+    <div className="space-y-4 text-[14px]">
       <p className="text-muted">
         {contact.name} opens a private link, types a 6-digit code, and sees the CVs shared for the roles they&apos;re on: name, current role and firm, PQE,
         city, practice, which role and where it stands. Never the CV file, phone, email or pay. They can mark each one Shortlist, Interview, Hold or Not a fit,
@@ -301,11 +298,11 @@ function PortalPanel({ contact, access, onRoles, close }: { contact: { id: strin
           <div>
             <p className="mb-1 text-[12px] font-medium text-muted">Code</p>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[26px] tracking-[0.3em] tabular-nums">{fresh.code}</span>
+              <span className="font-mono text-[28px] tracking-[0.3em] tabular-nums">{fresh.code}</span>
               <Copy text={fresh.code} label="Copy code" />
             </div>
           </div>
-          <p className="text-[12.5px] text-muted">
+          <p className="text-[12px] text-muted">
             The code shows only now. Best sent apart from the link (link by email, code on WhatsApp). Lost it? Make a new code any time.
           </p>
           <Copy text={message} label="Copy both as a message" />
@@ -316,7 +313,7 @@ function PortalPanel({ contact, access, onRoles, close }: { contact: { id: strin
             <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="flex-1 font-mono text-[12px]" />
             <Copy text={link} label="Copy link" />
           </div>
-          <p className="text-[12.5px] text-muted">
+          <p className="text-[12px] text-muted">
             Code made {formatDate(access!.code_set_at)}; it was shown only then. {access!.last_seen_at ? `Last opened ${formatDateTime(access!.last_seen_at)}.` : "Not opened yet."}
             {access!.locked_until && new Date(access!.locked_until) > new Date() ? ` Locked after 5 wrong codes until ${formatDateTime(access!.locked_until)}.` : ""}
           </p>
@@ -328,7 +325,7 @@ function PortalPanel({ contact, access, onRoles, close }: { contact: { id: strin
       <div className="flex flex-wrap gap-2">
         {!access ? (
           <Button variant="primary" disabled={pending} onClick={() => make(false)}>
-            {pending ? "Making…" : "Turn the portal on"}
+            {pending ? "Making…" : "Open the Client Room"}
           </Button>
         ) : !on ? (
           <>
@@ -366,7 +363,7 @@ function PortalPanel({ contact, access, onRoles, close }: { contact: { id: strin
                   if (r.error) return setErr(r.error);
                   close();
                   toast({
-                    message: `Portal turned off for ${contact.name}. They're signed out.`,
+                    message: `Client Room closed for ${contact.name}. They're signed out.`,
                     action: { label: "Undo", onClick: async () => void (await portalTurnOn(contact.id)) },
                   });
                 })

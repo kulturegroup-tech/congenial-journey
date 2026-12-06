@@ -40,8 +40,8 @@ export function MomentArt({ moment, day }: { moment: Moment; day: string }) {
       <span key={run} className="block h-[88px] w-[88px] [&>svg]:h-full [&>svg]:w-full">
         <Illustration kind={moment.kind} label={moment.caption} />
       </span>
-      <span className="whitespace-nowrap rounded-full bg-side px-3 py-1 text-[12.5px] font-medium text-ink/80">{moment.caption}</span>
-      {moment.note ? <span className="text-[10.5px] text-faint">{moment.note}</span> : null}
+      <span className="whitespace-nowrap rounded-full bg-side px-3 py-1 text-[12px] font-medium text-ink/80">{moment.caption}</span>
+      {moment.note ? <span className="text-[12px] text-faint">{moment.note}</span> : null}
     </button>
   );
 }

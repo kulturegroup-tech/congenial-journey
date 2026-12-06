@@ -57,7 +57,7 @@ export function covaroBase(raw) {
 
 /** Covaro's From LinkedIn page, told which profile (and which PDF) the person is on. */
 export function covaroLink(base, { from, pdf } = {}) {
-  const u = new URL("/candidates/inbox", base);
+  const u = new URL("/intake", base);
   if (from) u.searchParams.set("from", from);
   if (pdf) u.searchParams.set("pdf", pdf);
   return u.toString();

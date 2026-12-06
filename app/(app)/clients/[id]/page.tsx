@@ -157,14 +157,14 @@ async function ClientScreen({ params }: { params: Params }) {
                 </div>
               ) : (
                 <Card className="flex flex-wrap items-center justify-between gap-3 border-warn/40 bg-warn-soft px-4 py-3">
-                  <span className="text-[13px]">No agreement yet. Fees, the duplicate check and invoice deadlines fall back to defaults until you add one.</span>
+                  <span className="text-[13px]">No agreement yet. Fees, the conflict check and invoice deadlines fall back to defaults until you add one.</span>
                   <AgreementDialog clientId={id} label="Add agreement" />
                 </Card>
               )}
             </section>
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Mandates</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Mandates</h2>
               {mandates.data?.length ? (
                 <Table head={["Mandate", "PQE", "Owner", "Status", "Shared", "Last activity", ""]}>
                   {mandates.data.map((m) => (
@@ -193,7 +193,7 @@ async function ClientScreen({ params }: { params: Params }) {
             </section>
 
             <section>
-              <h2 className="mb-1.5 text-[16.5px] font-semibold">CVs still ours here</h2>
+              <h2 className="mb-1.5 text-[16px] font-semibold">CVs still ours here</h2>
               <p className="mb-2 text-[12px] text-muted">If they hire any of these people before the date, the fee is due.</p>
               {live.data?.length ? (
                 <Card className="divide-y divide-line text-[13px]">
@@ -220,7 +220,7 @@ async function ClientScreen({ params }: { params: Params }) {
           <aside className="space-y-4">
             <Card className="p-4">
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-[15.5px] font-semibold">Contacts</h3>
+                <h3 className="text-[16px] font-semibold">Contacts</h3>
                 <ContactDialog clientId={id} />
               </div>
               {contacts.data?.length ? (
@@ -241,9 +241,9 @@ async function ClientScreen({ params }: { params: Params }) {
                           {p.email}
                         </a>
                       ) : null}
-                      {p.phone ? <span className="block text-[12.5px] tabular-nums text-muted">{p.phone}</span> : null}
+                      {p.phone ? <span className="block text-[12px] tabular-nums text-muted">{p.phone}</span> : null}
                       {rolesOf(p.id).length ? (
-                        <span className="block text-[12.5px] text-muted">
+                        <span className="block text-[12px] text-muted">
                           On{" "}
                           {rolesOf(p.id).map((r, i) => (
                             <span key={r.id}>
@@ -266,7 +266,7 @@ async function ClientScreen({ params }: { params: Params }) {
             </Card>
 
             <Card className="p-4">
-              <h3 className="mb-2.5 text-[15.5px] font-semibold">Billing</h3>
+              <h3 className="mb-2.5 text-[16px] font-semibold">Billing</h3>
               <dl className="grid grid-cols-[90px_1fr] gap-y-1.5 text-[13px]">
                 <dt className="text-muted">Name</dt>
                 <dd>{c.billing_name ?? "—"}</dd>

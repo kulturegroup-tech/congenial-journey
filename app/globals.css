@@ -14,6 +14,9 @@
 
   --color-accent: #24453a; /* forest: primary actions, active nav */
   --color-accent-soft: #e2ebdd; /* sage container: suggestions, selected */
+  --color-draft: #f2f7ee; /* a field the AI filled in, until someone edits it */
+  --color-draft-line: #a9bf96;
+  --color-draft-ink: #5f7a52;
   --color-hero: #1f3b31;
   --color-sage: #c9d6a0; /* highlight on forest, progress */
 
@@ -22,6 +25,9 @@
   --color-sand: #f2ecdd; /* money, going quiet */
   --color-lilac: #e9e5f1; /* interviews */
   --color-lilac-ink: #6a5a8e;
+  --color-mist-ink: #5b7f9c; /* the deeper tone of each tile colour: calendar dots */
+  --color-clay-ink: #c28766;
+  --color-sand-ink: #b59a55;
 
   --color-warn: #9a5b13;
   --color-warn-soft: #f6ead6;
@@ -63,6 +69,9 @@ body {
       --color-line: #34423b;
       --color-accent: #c9d6a0;
       --color-accent-soft: #2f4136;
+      --color-draft: #24332a;
+      --color-draft-line: #5f7a52;
+      --color-draft-ink: #a9cdb2;
       --color-hero: #24342c;
       --color-sage: #c9d6a0;
       --color-mist: #26333d;
@@ -70,6 +79,9 @@ body {
       --color-sand: #383223;
       --color-lilac: #302a3d;
       --color-lilac-ink: #c7b9e8;
+      --color-mist-ink: #8fb1cc;
+      --color-clay-ink: #dba487;
+      --color-sand-ink: #d2b878;
       --color-warn: #ebb06d;
       --color-warn-soft: #3d2f1e;
       --color-danger: #f09a8b;
@@ -465,4 +477,19 @@ dialog.sheet::backdrop {
     max-width: none !important;
     padding: 0 !important;
   }
+}
+
+/*
+ * The AI mark (Field ai=…): a field Intake filled in is dashed sage, one it couldn't fill is dashed amber,
+ * until the person types in it. Focus shows the normal look so typing never feels odd.
+ */
+[data-ai="drafted"] :is(input, textarea, select):not(:focus) {
+  background-color: var(--color-draft);
+  border-style: dashed;
+  border-color: var(--color-draft-line);
+}
+[data-ai="check"] :is(input, textarea, select):not(:focus) {
+  background-color: var(--color-warn-soft);
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--color-warn) 45%, transparent);
 }

@@ -127,7 +127,7 @@ export function CallForm({
 
       <Card className="p-5">
         <div className="mb-1 flex items-center justify-between">
-          <h3 className="text-[15.5px] font-semibold">5 · Firms, cities and roles they want</h3>
+          <h3 className="text-[16px] font-semibold">5 · Firms, cities and roles they want</h3>
           <Button size="sm" variant="ghost" onClick={() => setTags([...tags, { ...emptyTag }])}>
             + Another
           </Button>
@@ -156,12 +156,12 @@ export function CallForm({
           <Textarea name="applications_made" rows={2} />
         </Field>
         <div className="mb-1 mt-4 flex items-center justify-between">
-          <h3 className="text-[15.5px] font-semibold">Where their CV has already gone</h3>
+          <h3 className="text-[16px] font-semibold">Where their CV has already gone</h3>
           <Button size="sm" variant="ghost" onClick={() => setPriors([...priors, { ...emptyPrior }])}>
             + Another
           </Button>
         </div>
-        <p className="mb-3 text-[12px] text-muted">The duplicate check uses these before we share their CV with that firm.</p>
+        <p className="mb-3 text-[12px] text-muted">The conflict check uses these before we share their CV with that firm.</p>
         <div className="space-y-2">
           {priors.map((p, i) => (
             <div key={i} className="grid grid-cols-[1.4fr_1.2fr_150px_1.3fr_auto] gap-2">

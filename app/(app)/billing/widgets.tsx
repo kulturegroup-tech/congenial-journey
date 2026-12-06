@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Button, Dialog, Field, FormMessage, Input, Select, SubmitButton } from "@/components/form";
+import { Button, Dialog, Field, FormMessage, Input, Select, SubmitButton, TextButton } from "@/components/form";
 import type { ActionState } from "@/lib/forms";
 import { cancelInvoice, markSent, raiseInvoice, recordPayment, updatePlacement } from "./actions";
 
@@ -23,9 +23,9 @@ export function PlacementDialog({ p }: { p: PlacementRow }) {
     <Dialog
       title={`Placement: ${p.name}`}
       trigger={(open) => (
-        <button type="button" onClick={open} className="text-[12px] text-accent hover:underline">
+        <TextButton onClick={open}>
           Update
-        </button>
+        </TextButton>
       )}
     >
       {(close) => <PlacementForm p={p} close={close} />}

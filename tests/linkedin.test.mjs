@@ -64,7 +64,7 @@ eq(ext.covaroBase("https://www.linkedin.com"), null, "never LinkedIn itself");
 eq(ext.covaroBase("covaro"), null, "not an address");
 eq(
   ext.covaroLink("https://covaro-app.vercel.app", { from: "https://www.linkedin.com/in/asha-testcase-1", pdf: "Profile (2).pdf" }),
-  "https://covaro-app.vercel.app/candidates/inbox?from=https%3A%2F%2Fwww.linkedin.com%2Fin%2Fasha-testcase-1&pdf=Profile+%282%29.pdf",
+  "https://covaro-app.vercel.app/intake?from=https%3A%2F%2Fwww.linkedin.com%2Fin%2Fasha-testcase-1&pdf=Profile+%282%29.pdf",
   "the link to Covaro's From LinkedIn page",
 );
 eq(ext.fileName("C:\\Users\\k\\Downloads\\Profile (2).pdf"), "Profile (2).pdf", "Windows path to file name");

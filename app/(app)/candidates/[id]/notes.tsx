@@ -94,7 +94,7 @@ export function CandidateNotes({
   return (
     <section>
       <div className="mb-2.5 flex items-center justify-between gap-3">
-        <h2 className="text-[16.5px] font-semibold">Notes</h2>
+        <h2 className="text-[16px] font-semibold">Notes</h2>
         {!editing ? (
           <span className="flex items-center gap-1">
             {by ? <span className="mr-2 text-[12px] text-muted">Last saved by {by}</span> : null}
@@ -127,7 +127,7 @@ export function CandidateNotes({
             }}
             rows={12}
             placeholder="Paste the call notes here, or type: what they do now, what they want, CTC, notice, next step…"
-            className="min-h-64 text-[13.5px] leading-relaxed"
+            className="min-h-64 text-[14px] leading-relaxed"
           />
           {error ? <p className="rounded-2xl bg-danger-soft px-4 py-2.5 text-[13px] text-danger">{error}</p> : null}
           <div className="flex flex-wrap items-center gap-2">
@@ -148,7 +148,7 @@ export function CandidateNotes({
           <div
             onDoubleClick={() => edit()}
             title="Double-click to edit"
-            className={`whitespace-pre-wrap break-words text-[13.5px] leading-relaxed ${!open && lineCount(text) > FOLD_LINES ? "max-h-[23rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent)]" : ""}`}
+            className={`whitespace-pre-wrap break-words text-[14px] leading-relaxed ${!open && lineCount(text) > FOLD_LINES ? "max-h-[23rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_80%,transparent)]" : ""}`}
           >
             {text}
           </div>
@@ -162,7 +162,7 @@ export function CandidateNotes({
         <button
           type="button"
           onClick={() => edit(true)}
-          className="state w-full rounded-3xl border border-dashed border-ink/20 px-5 py-6 text-left text-[13.5px] text-muted hover:text-ink"
+          className="state w-full rounded-3xl border border-dashed border-ink/20 px-5 py-6 text-left text-[14px] text-muted hover:text-ink"
         >
           No notes yet. Click to paste call notes or anything worth remembering about them.
         </button>

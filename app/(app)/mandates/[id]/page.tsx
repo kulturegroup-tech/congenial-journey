@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/fast-link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { History } from "lucide-react";
 import { ButtonLink } from "@/components/form";
 import { Badge, Card, Page, PageHeader, TableSkeleton, Tile } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
@@ -114,6 +115,16 @@ async function MandateScreen({ params }: { params: Params }) {
     last_called_at: x.last_called_at,
   }));
 
+  // The line under Recall's headline: who asked for this client by name, and who hasn't heard from us in a while.
+  const asked = matches.filter((x) => x.reasons.some((r) => r.startsWith("Asked for"))).length;
+  const quiet = matches.filter((x) => !x.last_called_at || daysSince(x.last_called_at) >= 180).length;
+  const recallLine = [
+    asked ? `${asked} asked for ${m.clients?.display_name ?? "this client"} by name.` : null,
+    quiet ? `${quiet} ${quiet === 1 ? "hasn't" : "haven't"} heard from you in 6 months or more.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const intake: [string, string | null][] = [
     ["Team size", m.team_size],
     ["Team structure", m.team_structure],
@@ -134,13 +145,13 @@ async function MandateScreen({ params }: { params: Params }) {
             {[m.city, m.practice_areas.length ? m.practice_areas.join(", ") : m.practice_area, formatPqeRange(m.pqe_min, m.pqe_max, m.grade_label), m.role_category === "support_staff" ? "Support staff" : null, m.headcount > 1 ? `${m.headcount} openings` : null]
               .filter((x) => x && x !== "—")
               .join(" · ")}
-            <span className="mt-1 block text-[13.5px]">
+            <span className="mt-1 block text-[14px]">
               {m.owner_id ? `${team[m.owner_id] ?? "Someone"}'s mandate` : "No owner yet"}, received {formatDate(m.received_on)}
               {b ? ` (${b.days_open} days ago)` : ""}. Last news {ago(m.last_activity_at)}.
               {m.reopened_count > 0 ? ` Reopened ${m.reopened_count}×.` : ""}
             </span>
             {pocs.length ? (
-              <span className="mt-1 block text-[13.5px]">
+              <span className="mt-1 block text-[14px]">
                 With{" "}
                 {pocs.map((p, i) => (
                   <span key={p.id}>
@@ -182,16 +193,16 @@ async function MandateScreen({ params }: { params: Params }) {
           {b ? (
             <div className="flex gap-6 text-[13px] text-muted">
               <span>
-                <b className="text-[18px] font-semibold tabular-nums text-ink">{b.in_play}</b> in play
+                <b className="text-[20px] font-semibold tabular-nums text-ink">{b.in_play}</b> in play
               </span>
               <span>
-                <b className="text-[18px] font-semibold tabular-nums text-ink">{b.cvs_shared}</b> CVs shared
+                <b className="text-[20px] font-semibold tabular-nums text-ink">{b.cvs_shared}</b> CVs shared
               </span>
               <span>
-                <b className="text-[18px] font-semibold tabular-nums text-ink">{b.interviewed}</b> interviewed
+                <b className="text-[20px] font-semibold tabular-nums text-ink">{b.interviewed}</b> interviewed
               </span>
               <span>
-                <b className="text-[18px] font-semibold tabular-nums text-ink">{b.joined}</b> joined
+                <b className="text-[20px] font-semibold tabular-nums text-ink">{b.joined}</b> joined
               </span>
             </div>
           ) : null}
@@ -204,7 +215,7 @@ async function MandateScreen({ params }: { params: Params }) {
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
           <div className="min-w-0 space-y-6">
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">CVs shared</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">CVs shared</h2>
               {sq.data?.length ? (
                 <Card className="divide-y divide-line text-[13px]">
                   {sq.data.map((s) => (
@@ -230,7 +241,7 @@ async function MandateScreen({ params }: { params: Params }) {
             </section>
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Intake</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Intake</h2>
               {intake.some(([, v]) => v) ? (
                 <Card className="p-4">
                   <dl className="grid gap-x-4 gap-y-2 text-[13px] md:grid-cols-[150px_1fr]">
@@ -252,7 +263,7 @@ async function MandateScreen({ params }: { params: Params }) {
             </section>
 
             <section>
-              <h2 className="mb-2.5 text-[16.5px] font-semibold">Activity</h2>
+              <h2 className="mb-2.5 text-[16px] font-semibold">Activity</h2>
               {aq.data?.length ? (
                 <Card className="divide-y divide-line text-[13px]">
                   {aq.data.map((a) => {
@@ -295,9 +306,25 @@ async function MandateScreen({ params }: { params: Params }) {
             </section>
           </div>
 
-          <aside>
-            <Tile tone="sage" title="Suggested for this mandate">
-              <p className="-mt-1 mb-3 text-[12.5px] text-ink/65">People you&apos;ve spoken to before, matched on the firms they asked for, practice, experience today and city. Best fits first.</p>
+          <aside className="space-y-3">
+            {/* Recall: the firm's memory. People already spoken to who fit, from the database's re-engagement rules. */}
+            <div className="rounded-3xl bg-hero p-5 text-on-hero">
+              <p className="flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.04em] text-sage">
+                <History size={14} strokeWidth={2} aria-hidden />
+                Recall
+              </p>
+              <p className="mt-2 font-display text-[28px] leading-[1.1]">
+                {matches.length
+                  ? `${matches.length} ${matches.length === 1 ? "person" : "people"} you already know ${matches.length === 1 ? "fits" : "fit"} this role.`
+                  : "Nobody you've spoken to fits yet."}
+              </p>
+              {recallLine ? <p className="mt-2 text-[13px] opacity-75">{recallLine}</p> : null}
+            </div>
+            <Tile tone="sage" title="Best fits first">
+              <p className="-mt-1 mb-3 text-[12px] text-ink/65">
+                Matched on the firms they asked for, practice, PQE today and city. Anyone at {m.clients?.display_name ?? "this client"}, already on this mandate, or whose CV
+                reached them in the cooling-off period is left out.
+              </p>
               <Matches mandateId={id} matches={matches} />
             </Tile>
           </aside>
