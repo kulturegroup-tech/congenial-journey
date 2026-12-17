@@ -81,26 +81,30 @@ export function RecallPerson({ p }: { p: RecallPersonData }) {
             {fits.map((f) => {
               const level = fitLevel(f.score);
               return (
-                <li key={f.mandate_id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl bg-canvas px-3 py-2">
-                  <Link href={`/mandates/${f.mandate_id}`} className="font-medium hover:text-accent">
-                    {f.label}
-                  </Link>
-                  <Badge tone={level === "Strong" ? "accent" : level === "Good" ? "ok" : "neutral"}>{level}</Badge>
-                  <span className="flex flex-wrap gap-1">
-                    {f.reasons.map((r) => (
-                      <span key={r} className={`rounded-full px-2 py-0.5 text-[12px] ${r.startsWith("Asked for") ? "bg-accent-soft text-accent" : "bg-surface text-ink/70 ring-1 ring-line"}`}>
-                        {r}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="ml-auto flex gap-1">
+                <li key={f.mandate_id} className="flex items-center gap-3 rounded-2xl bg-canvas px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/mandates/${f.mandate_id}`} className="font-medium hover:text-accent">
+                        {f.label}
+                      </Link>
+                      <Badge tone={level === "Strong" ? "accent" : level === "Good" ? "ok" : "neutral"}>{level}</Badge>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {f.reasons.map((r) => (
+                        <span key={r} className={`rounded-full px-2 py-0.5 text-[12px] ${r.startsWith("Asked for") ? "bg-accent-soft text-accent" : "bg-surface text-ink/70 ring-1 ring-line"}`}>
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
                     <Button size="sm" variant="secondary" disabled={pending} onClick={() => add(f)}>
                       Add to mandate
                     </Button>
                     <Button size="sm" variant="ghost" disabled={pending} onClick={() => notAFit(f)}>
                       Not a fit
                     </Button>
-                  </span>
+                  </div>
                 </li>
               );
             })}

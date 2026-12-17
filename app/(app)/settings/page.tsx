@@ -8,7 +8,9 @@ import { cvReaderKeySet } from "@/lib/ai/cv-reader";
 import { AppearancePicker } from "@/components/theme";
 import { googleConfig } from "@/lib/google/server";
 import { BRAND_NAME } from "@/lib/brand";
-import { ActiveToggle, CvReadingSwitch, FirmForm, GmailIntakeForm, GoogleConnect, LogoForm, MemberDialog, PinForm, PracticeAreaForm } from "./forms";
+import { ActiveToggle, AiLimitForm, CvReadingSwitch, FirmForm, GmailIntakeForm, GoogleConnect, LogoForm, MemberDialog, PinForm, PracticeAreaForm } from "./forms";
+import { money, USD_TO_INR } from "@/lib/ai/pricing";
+import { monthName } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -31,7 +33,7 @@ export default function SettingsPage() {
 
 async function SettingsBody() {
   const supabase = await createClient();
-  const [session, team, settings, practices, google, syncState, gmailState] = await Promise.all([
+  const [session, team, settings, practices, google, syncState, gmailState, usage, spentNow] = await Promise.all([
     getSession(),
     supabase.from("team_members").select("id, full_name, email, is_admin, active").order("active", { ascending: false }).order("full_name"),
     supabase.from("settings").select("*").single(),
@@ -39,7 +41,23 @@ async function SettingsBody() {
     supabase.from("google_connections").select("member_id, google_email, status, connected_at, calendar_sync, gmail_intake, gmail_label_name"),
     supabase.from("calendar_sync_state").select("last_run_at, last_error").eq("id", true).maybeSingle(),
     supabase.from("gmail_intake_state").select("member_id, checked_at, brought_in, last_error"),
+    supabase.from("v_ai_usage_by_month").select("*").order("month", { ascending: false }).limit(12),
+    supabase.rpc("ai_cost_this_month"),
   ]);
+  // The AI bill, month by month (newest first, the last three months that had any use).
+  const byMonth = new Map<string, { month: string; cvs: number; lists: number; cost: number; unpriced: boolean }>();
+  for (const u of usage.data ?? []) {
+    if (!u.month) continue;
+    const m = byMonth.get(u.month) ?? { month: u.month, cvs: 0, lists: 0, cost: 0, unpriced: false };
+    if (u.feature === "cv_reader") m.cvs += u.ok_calls ?? 0;
+    if (u.feature === "linkedin_list") m.lists += u.calls ?? 0;
+    m.cost += Number(u.cost_usd ?? 0);
+    m.unpriced ||= !!u.some_unpriced;
+    byMonth.set(u.month, m);
+  }
+  const months = [...byMonth.values()].slice(0, 3);
+  const limit = settings.data?.ai_monthly_limit_usd != null ? Number(settings.data.ai_monthly_limit_usd) : null;
+  const spent = Number(spentNow.data ?? 0);
   const me = session.state === "member" ? session.member : null;
   const isAdmin = !!me?.is_admin;
   const googleOf = new Map((google.data ?? []).map((g) => [g.member_id, g]));
@@ -131,19 +149,49 @@ async function SettingsBody() {
       </section>
 
       <section id="cv-reader" className="scroll-mt-24">
-        <h2 className="mb-2.5 text-[16px] font-semibold">Reading CVs with AI</h2>
-        <Card className="flex flex-wrap items-start justify-between gap-4 p-5">
-          <div className="max-w-xl space-y-1.5 text-[14px]">
-            <p>
-              {settings.data?.ai_cv_reading ? <Badge tone="ok">On</Badge> : <Badge>Off</Badge>}{" "}
-              {cvReaderKeySet() ? <span className="text-muted">Set up on the server.</span> : <span className="text-warn">Not set up on the server yet.</span>}
-            </p>
-            <p className="text-muted">
-              When on, CVs and LinkedIn profiles brought into Intake are sent to an outside AI service, which reads out the name, contact details, firm, PQE,
-              practice areas and a short Brief for the team to check. While off, nothing is sent.
+        <h2 className="mb-2.5 text-[16px] font-semibold">Reading with AI</h2>
+        <Card className="space-y-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-xl space-y-1.5 text-[14px]">
+              <p>
+                {settings.data?.ai_cv_reading ? <Badge tone="ok">On</Badge> : <Badge>Off</Badge>}{" "}
+                {cvReaderKeySet() ? <span className="text-muted">Set up on the server.</span> : <span className="text-warn">Not set up on the server yet.</span>}
+              </p>
+              <p className="text-muted">
+                When on, CVs, LinkedIn profiles and pasted LinkedIn lists brought into {BRAND_NAME} are sent to an outside AI service, which reads out the
+                name, contact details, firm, PQE, practice areas and a short Brief for the team to check. While off, nothing is sent.
+              </p>
+            </div>
+            <CvReadingSwitch on={!!settings.data?.ai_cv_reading} canEdit={isAdmin} />
+          </div>
+          <div className="space-y-3 border-t border-line pt-4">
+            <p className="font-medium">What it has cost</p>
+            {months.length ? (
+              <Table head={["Month", "CVs and profiles read", "LinkedIn lists read", "Cost"]}>
+                {months.map((m) => (
+                  <tr key={m.month}>
+                    <td className="whitespace-nowrap font-medium">{monthName(m.month)}</td>
+                    <td className="tabular-nums">{m.cvs}</td>
+                    <td className="tabular-nums">{m.lists}</td>
+                    <td className="whitespace-nowrap tabular-nums">
+                      {money(m.cost)}
+                      {m.unpriced ? <span className="block text-[12px] text-muted">plus calls to a model without a known price</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <p className="text-[13px] text-muted">Nothing read with AI yet. Every call will show here, month by month.</p>
+            )}
+            {limit != null && spent >= limit ? (
+              <p className="rounded-2xl bg-warn-soft px-4 py-2.5 text-[13px] text-warn">This month&apos;s limit is reached, so AI reading is paused until the 1st.</p>
+            ) : null}
+            <AiLimitForm limit={limit} canEdit={isAdmin} />
+            <p className="text-[12px] text-muted">
+              Counted from what the AI service reports for each call, at its published prices (in US dollars, with rupees at about ₹{USD_TO_INR} to the
+              dollar). The service&apos;s own bill is the final word.
             </p>
           </div>
-          <CvReadingSwitch on={!!settings.data?.ai_cv_reading} canEdit={isAdmin} />
         </Card>
       </section>
 

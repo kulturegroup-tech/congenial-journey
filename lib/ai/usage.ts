@@ -12,12 +12,35 @@ type Db = Awaited<ReturnType<typeof createClient>>;
 export type AiFeature = "cv_reader" | "linkedin_list";
 
 export async function recordAiCall(supabase: Db, feature: AiFeature, call: AiCall | null): Promise<void> {
-  if (!call) return;
-  const u = call.usage;
-  const input = u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+  if (call) await recordAiCalls(supabase, feature, [call]);
+}
+
+/**
+ * One job done in several calls (a long LinkedIn list read in parts) is one row: the tokens added up,
+ * and the cost of each call (each priced on its own prompt length) added up.
+ */
+export async function recordAiCalls(supabase: Db, feature: AiFeature, calls: AiCall[]): Promise<void> {
+  if (!calls.length) return;
+  let input = 0;
+  let output = 0;
+  let cost: number | null = 0;
+  for (const c of calls) {
+    const u = c.usage;
+    input += u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+    output += u.output_tokens;
+    const one = costUsd(c.model, u);
+    cost = cost === null || one === null ? null : cost + one;
+  }
   await supabase
     .from("ai_usage")
-    .insert({ feature, model: call.model.slice(0, 80), input_tokens: input, output_tokens: u.output_tokens, cost_usd: costUsd(call.model, u), ok: call.ok })
+    .insert({
+      feature,
+      model: calls[0].model.slice(0, 80),
+      input_tokens: input,
+      output_tokens: output,
+      cost_usd: cost === null ? null : Math.round(cost * 1e6) / 1e6,
+      ok: calls.some((c) => c.ok),
+    })
     .then(
       () => undefined,
       () => undefined,

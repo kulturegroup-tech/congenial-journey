@@ -1,12 +1,13 @@
 # Covaro sales notes
 
-## The features, by name (6 Dec 2026)
+## The features, by name (6 Dec 2026; updated 17 Dec)
 
 Say what each one does, never "our AI":
 
-- **Intake**: drop anything, get a candidate. CVs and LinkedIn profiles today; a Gmail label and a job post's comments next. It reads, runs the conflict check and says which open mandates they fit. You check and add.
+- **Intake**: drop anything, get a candidate. CVs, LinkedIn profiles, LinkedIn lists and a Gmail label. It reads, runs the conflict check and says which open mandates they fit. You check and add.
+- **LinkedIn lists** (part of Intake, and "From LinkedIn" on every mandate): post a job, get 80 "interested" comments, copy them, paste once. Covaro lists every commenter with their headline, what they wrote and any email or phone they left, shows who's already in your database (and who the client would refuse as a duplicate), and puts the ones you tick on the mandate at Yet to speak. A page of LinkedIn search results works the same way. This is the one to demo first.
 - **Brief**: the one page a partner actually reads. 3 or 4 lines on what stands out, on the firm's own cover page in front of the CV.
-- **Recall**: the firm's memory, working. When a mandate opens, it brings back people you've already spoken to who fit, and says why.
+- **Recall**: the firm's memory, working. When a mandate opens, it brings back people you've already spoken to who fit, and says why. The Recall page lists everyone who fits any open mandate, ready to call; the mandate's owner hears about every match.
 - **Conflict check**: never send a CV twice. Before a CV leaves, it checks whether it already reached that client in the cooling-off period, by any route.
 - **Client Room**: a private room for each client contact, with the shortlist, their feedback and an Excel export. The firm's name on it, never ours.
 
@@ -16,7 +17,8 @@ Anything the AI wrote is marked with a small nib and stays a draft until a perso
 
 **Say it like this:** "Covaro never reads or automates LinkedIn, so it can't get your account restricted. You bring a
 profile in with LinkedIn's own Save to PDF, or paste the page; Covaro fills in the candidate, checks whether you
-already have them, works out PQE and shows which open mandates they fit."
+already have them, works out PQE and shows which open mandates they fit. Same for a whole thread of comments under
+your job post: copy, paste, tick, done."
 
 **Why it matters to a recruitment firm:** the recruiter's LinkedIn account is the business. LinkedIn's User Agreement
 (section 8.2) bans browser plugins and add-ons that copy profiles, and LinkedIn says accounts using them risk being
@@ -39,7 +41,10 @@ check the browser for about 6,000 known extensions on every visit
 
 ## Not to promise yet
 
-- CV emails "coming in by themselves": the first version reads the Gmail label while Covaro is open in a tab. Email
-  that arrives with Covaro closed is picked up when someone next opens it.
+- CV emails "coming in by themselves" at any hour: Covaro looks in the Gmail label while someone has it open in a tab.
+  Email that arrives with Covaro closed is picked up when someone next opens it, nothing is lost. Say exactly that.
 - AI CV reading as "working" at a firm until it has read real CVs there end to end.
-- Per-CV AI pricing (₹0.90 after the first 100): Covaro doesn't count reads yet.
+- LinkedIn lists on a firm's real posts until we've watched one person do it: LinkedIn's page can change, and the
+  "without AI" fallback only gets names and headlines.
+- Per-CV AI pricing: Covaro now counts every AI call and its cost (Settings → Reading with AI), so price it from a
+  real month's numbers, not a guess.

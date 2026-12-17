@@ -379,7 +379,7 @@ function Review({
                       <Select
                         value={who[i] ?? NEW}
                         onChange={(e) => setWho({ ...who, [i]: e.target.value })}
-                        className="h-8 w-auto py-1 text-[13px]"
+                        className="w-auto max-w-full text-[13px]"
                         aria-label={`Is ${p.name} someone already in ${BRAND_NAME}?`}
                       >
                         <option value={NEW}>Add as someone new</option>
@@ -408,7 +408,7 @@ function Review({
                         <Link href={`/candidates/${sure.candidate_id}`} className="font-medium text-ink hover:text-accent">
                           {sure.full_name}
                         </Link>
-                        {sure.owner_id && team[sure.owner_id] ? ` · ${team[sure.owner_id].split(" ")[0]}'s` : ""}
+                        {sure.owner_id && team[sure.owner_id] ? ` · owner ${team[sure.owner_id].split(" ")[0]}` : ""}
                         {sure.last_called_at ? ` · last call ${ago(sure.last_called_at)}` : " · no call yet"}
                       </span>
                     </>
@@ -433,8 +433,8 @@ function Review({
           <Button variant="ghost" disabled={adding} onClick={onAgain}>
             Paste another list
           </Button>
-          <span className="ml-auto max-w-xs text-right text-[12px] text-muted">Nothing you pasted is kept. Only the people you add are saved.</span>
         </div>
+        <p className="mt-2 text-[12px] text-muted">Nothing you pasted is kept. Only the people you add are saved, with their LinkedIn address and what they wrote.</p>
       </div>
     </div>
   );

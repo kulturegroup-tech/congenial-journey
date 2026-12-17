@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button, ButtonAnchor, Dialog, Field, FormMessage, Input, Select, SubmitButton, Textarea, TextButton } from "@/components/form";
 import type { ActionState } from "@/lib/forms";
 import { useSearchParams } from "next/navigation";
-import { addPracticeArea, changeMyPin, disconnectGoogle, loadGmailLabels, saveFirmSettings, saveMember, setCalendarSync, setCvReading, setGmailIntake, setLogo, setMemberActive } from "./actions";
+import { addPracticeArea, changeMyPin, disconnectGoogle, loadGmailLabels, saveFirmSettings, saveMember, setAiLimit, setCalendarSync, setCvReading, setGmailIntake, setLogo, setMemberActive } from "./actions";
 import { pingCalendarSync } from "@/components/calendar-ping";
 import { pingGmailIntake } from "@/components/gmail-ping";
 import { BRAND_NAME } from "@/lib/brand";
@@ -194,6 +194,35 @@ export function CvReadingSwitch({ on, canEdit }: { on: boolean; canEdit: boolean
       </Button>
       {err ? <span className="text-[12px] text-danger">{err}</span> : null}
     </span>
+  );
+}
+
+/** The monthly AI limit, in dollars. Admins change it; everyone sees it. */
+export function AiLimitForm({ limit, canEdit }: { limit: number | null; canEdit: boolean }) {
+  const [value, setValue] = useState(limit != null ? String(limit) : "");
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null);
+  if (!canEdit) return <p className="text-[13px] text-muted">{limit != null ? `Limit: $${limit} a month. An admin can change it.` : "No monthly limit. An admin can set one."}</p>;
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await setAiLimit(value);
+          setMsg(r.error ? { text: r.error } : { ok: true, text: value.trim() ? "Limit saved." : "No limit now." });
+        });
+      }}
+    >
+      <label className="text-[13px] text-muted" htmlFor="ai-limit">
+        Monthly limit, $
+      </label>
+      <Input id="ai-limit" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="No limit" className="w-28" />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </Button>
+      {msg ? <span className={`text-[12px] ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</span> : null}
+    </form>
   );
 }
 

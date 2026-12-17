@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cvReaderFake, cvReaderKeySet } from "@/lib/ai/cv-reader";
 import { readList } from "@/lib/ai/list-reader";
-import { aiLimitProblem, recordAiCall } from "@/lib/ai/usage";
+import { aiLimitProblem, recordAiCalls } from "@/lib/ai/usage";
 import { listFromLinks, MAX_LIST_CHARS, MAX_LIST_PEOPLE, profileUrl, type Annotated, type ListEntry, type ListKind, type ListPerson, type ListReply, type Ref } from "@/lib/linkedin-list";
 
 // Reads a LinkedIn list someone pasted (a post's comments, a search page) and says who in it is already
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<ListReply
   const notes: string[] = [];
   if (aiOn && !limit) {
     const r = await readList(a);
-    for (const c of r.calls) await recordAiCall(supabase, "linkedin_list", c);
+    await recordAiCalls(supabase, "linkedin_list", r.calls);
     people = r.people;
     kind = r.kind;
     how = r.partsByLinks === 0 ? "ai" : "links";

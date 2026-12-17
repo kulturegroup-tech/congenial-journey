@@ -8,6 +8,8 @@ Sources, as cited below:
 - **Brief**: Paradigm Shifters' "Recruitment Workflow Requirements Brief" (Nov 2026).
 - **Khyati, 4 Nov**: confirmed with Paradigm's founder on 4 Nov 2026 (also in `CLAUDE.md`).
 - **Review, 6 Dec**: decided after the technical review of the LinkedIn brief, 6 Dec 2026.
+- **Firms' ask, 5 Dec**: the two demo firms' list ("candidates in from LinkedIn, CV emails and job-post comments").
+- **Priyanshi, 17 Dec**: asked for by Priyanshi on 17 Dec 2026, not yet confirmed by a firm.
 - **Ours**: a choice we made in the code that nobody at a firm has confirmed. Each one is an open question.
 
 ## PQE (years of post-qualification experience)
@@ -33,6 +35,10 @@ open mandates" on a new candidate (`mandates_that_fit`, migration 21).
 | Never a role at their own firm; never one they're already on; never one whose client would refuse them as a duplicate | Ours (own firm), Brief (duplicates) | |
 | Re-engagement shows someone who asked for that firm, or whose practice, PQE and city all fit | Brief | Score: asked for the firm 5, practice 2, PQE 2, city 1 |
 | An alert goes to whoever last spoke to them, else the mandate's owner | Khyati, 4 Nov | `notify_reengagement()` |
+| The mandate's owner gets a copy of every alert, saying who spoke to them last | Priyanshi, 17 Dec; Khyati to confirm | `notify_reengagement()`, migration 25 |
+| "Not a fit" for a mandate is for the whole team: that person isn't suggested for that mandate again (it can be undone) | Priyanshi, 17 Dec | `set_recall_dismissal()`, `recall_dismissals` |
+| An alert is done for everyone once the person is on the mandate | Ours | `pipeline_recall_done()` |
+| Matching looks only at people with one of the mandate's practice areas on file or something they asked for (the only two ways to fit) | Ours (speed; same answers) | migration 25 |
 
 ## Duplicates and the fee
 
@@ -78,7 +84,24 @@ phone and email, or under a maiden name, has two records, and a share from one d
 | A LinkedIn profile is never filed or shared as a CV | Ours, kept at Review, 6 Dec |
 | Pasted profile text is cleared after 7 days by a nightly job | Review, 6 Dec (`purge_pasted_profiles()`, migration 22) |
 | One CV inbox for every source, so there is one duplicate check | Review, 6 Dec |
+| A job post's comments or a page of search results can be pasted into a mandate (or into Intake): the people in it are listed, checked against the database in one go, and the ones ticked are added. What was pasted is never kept, only the people added, with their LinkedIn address, headline and what they wrote | Firms' ask, 5 Dec (part 3) |
+| A person in a pasted list is the same as a candidate on file when the LinkedIn address, an email or a phone matches; the same name only is a "maybe", and only when the one on file has no LinkedIn address (a different address is a different person) | Ours |
+| A headline never creates a firm: someone added from a list is put at a firm only if it's already on file | Ours |
+| PQE from a list only when they state it themselves ("5 years PQE") | Ours |
+| Undo of a list add, within 15 minutes and only by whoever made it, also removes the candidates it created if nothing else has happened to them | Ours (like undoing any add) |
+| A LinkedIn Save to PDF dropped in with the CVs, or emailed in, is spotted and treated as a profile: never filed or shared as a CV | Ours, from the rule above |
+| CVs from a Gmail label: only the person whose mailbox it is turns it on, and only for a label they made (never the whole Inbox). PDF and Word attachments come in, one Intake item each; the sender, subject and date are kept; the email's text is never fetched | Firms' ask, 5 Dec (part 2) |
+| It runs while someone has Covaro open; mail that comes with Covaro closed is picked up at the next look, which goes back to where the last one finished | Ours (as Calendar sync) |
 | The CV reader never records date of birth, age, gender, religion, caste, marital status, family, health, or a home address beyond the city | Ours (DPDP Act) |
+
+## AI use
+
+| Rule | Source |
+| --- | --- |
+| Personal data goes to the AI service only once the firm's admin has switched AI reading on, and only for reading (CVs, profiles, pasted lists) | Guardrail (CLAUDE.md) |
+| Every call is written down with the tokens it used and what that cost at the published price; nothing from the CV or page is kept with it | Ours (cost review, 6 Dec) |
+| An admin can set a monthly limit in dollars; once this month's cost reaches it, AI reading pauses until the 1st | Ours |
+| A long LinkedIn list is read in parts of about 30 people, so each request stays under the price list's 100,000-token band | Ours |
 
 ## Open questions
 
@@ -87,3 +110,5 @@ phone and email, or under a maiden name, has two records, and a share from one d
 3. Firm grades to years (A0–A5, SA1–SA5).
 4. Cooling-off and CV validity when a client has no agreement (6 and 12 months for now).
 5. Duplicates across two records of the same person.
+6. Owners getting a copy of every Recall alert (Khyati to confirm; asked by Priyanshi, 17 Dec).
+7. Gmail label: should it also run when nobody has Covaro open (a scheduled job)? Today it doesn't.

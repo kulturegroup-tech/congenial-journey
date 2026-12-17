@@ -101,6 +101,22 @@ export async function setCvReading(on: boolean) {
   return { ok: true };
 }
 
+/** Admin sets this month's AI limit in US dollars (blank: no limit). Past it, AI reading pauses until the 1st. */
+export async function setAiLimit(raw: string) {
+  const supabase = await createClient();
+  const t = raw.replace(/[$,\s]/g, "");
+  const usd = t === "" ? null : Number(t);
+  if (usd !== null && (!Number.isFinite(usd) || usd < 0 || usd > 100_000)) return { error: "Enter an amount in dollars, like 5, or leave it blank for no limit." };
+  const { error, count } = await supabase
+    .from("settings")
+    .update({ ai_monthly_limit_usd: usd === null ? null : Math.round(usd * 100) / 100, updated_at: new Date().toISOString() }, { count: "exact" })
+    .eq("id", true);
+  if (error) return { error: dbError(error) };
+  if (!count) return { error: "Only an admin can change this." };
+  refreshAll();
+  return { ok: true };
+}
+
 /** Admin sets (or clears) the firm's logo: a file already uploaded to the private branding bucket. */
 export async function setLogo(path: string | null) {
   if (path && !/^logo-[0-9a-f-]{36}\.(png|jpg)$/.test(path)) return { error: "That isn't a logo file." };
