@@ -297,6 +297,12 @@ export type Database = {
       }
       cv_inbox: {
         Row: {
+          email_from: string | null
+          email_message_id: string | null
+          email_received_at: string | null
+          email_ref: string | null
+          email_subject: string | null
+          email_thread_id: string | null
           candidate_id: string | null
           created_at: string
           error: string | null
@@ -314,6 +320,12 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          email_from?: string | null
+          email_message_id?: string | null
+          email_received_at?: string | null
+          email_ref?: string | null
+          email_subject?: string | null
+          email_thread_id?: string | null
           candidate_id?: string | null
           created_at?: string
           error?: string | null
@@ -331,6 +343,12 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          email_from?: string | null
+          email_message_id?: string | null
+          email_received_at?: string | null
+          email_ref?: string | null
+          email_subject?: string | null
+          email_thread_id?: string | null
           candidate_id?: string | null
           created_at?: string
           error?: string | null
@@ -907,6 +925,10 @@ export type Database = {
       }
       google_connections: {
         Row: {
+          gmail_intake: boolean
+          gmail_label_id: string | null
+          gmail_label_name: string | null
+          gmail_since: string | null
           calendar_sync: boolean
           connected_at: string
           google_email: string
@@ -918,6 +940,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          gmail_intake?: boolean
+          gmail_label_id?: string | null
+          gmail_label_name?: string | null
+          gmail_since?: string | null
           calendar_sync?: boolean
           connected_at?: string
           google_email: string
@@ -929,6 +955,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          gmail_intake?: boolean
+          gmail_label_id?: string | null
+          gmail_label_name?: string | null
+          gmail_since?: string | null
           calendar_sync?: boolean
           connected_at?: string
           google_email?: string
@@ -1927,6 +1957,7 @@ export type Database = {
       }
       settings: {
         Row: {
+          ai_monthly_limit_usd: number | null
           logo_path: string | null
           ai_cv_reading: boolean
           address: string | null
@@ -1947,6 +1978,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ai_monthly_limit_usd?: number | null
           logo_path?: string | null
           ai_cv_reading?: boolean
           address?: string | null
@@ -1967,6 +1999,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_monthly_limit_usd?: number | null
           logo_path?: string | null
           ai_cv_reading?: boolean
           address?: string | null
@@ -2015,8 +2048,126 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_usage: {
+        Row: {
+          cost_usd: number | null
+          created_at: string
+          feature: string
+          id: number
+          input_tokens: number
+          member_id: string | null
+          model: string
+          ok: boolean
+          output_tokens: number
+        }
+        Insert: {
+          cost_usd?: number | null
+          created_at?: string
+          feature: string
+          id?: never
+          input_tokens?: number
+          member_id?: string | null
+          model: string
+          ok?: boolean
+          output_tokens?: number
+        }
+        Update: {
+          cost_usd?: number | null
+          created_at?: string
+          feature?: string
+          id?: never
+          input_tokens?: number
+          member_id?: string | null
+          model?: string
+          ok?: boolean
+          output_tokens?: number
+        }
+        Relationships: []
+      }
+      gmail_intake_state: {
+        Row: {
+          brought_in: number
+          checked_at: string | null
+          last_error: string | null
+          member_id: string
+          seen_ids: string[]
+          updated_at: string
+        }
+        Insert: {
+          brought_in?: number
+          checked_at?: string | null
+          last_error?: string | null
+          member_id: string
+          seen_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          brought_in?: number
+          checked_at?: string | null
+          last_error?: string | null
+          member_id?: string
+          seen_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      intake_sync_state: {
+        Row: {
+          id: boolean
+          last_run_at: string | null
+          running_until: string
+        }
+        Insert: {
+          id?: boolean
+          last_run_at?: string | null
+          running_until?: string
+        }
+        Update: {
+          id?: boolean
+          last_run_at?: string | null
+          running_until?: string
+        }
+        Relationships: []
+      }
+      recall_dismissals: {
+        Row: {
+          active: boolean
+          candidate_id: string
+          dismissed_by: string | null
+          mandate_id: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          candidate_id: string
+          dismissed_by?: string | null
+          mandate_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          candidate_id?: string
+          dismissed_by?: string | null
+          mandate_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
+      v_ai_usage_by_month: {
+        Row: {
+          calls: number | null
+          cost_usd: number | null
+          feature: string | null
+          input_tokens: number | null
+          month: string | null
+          ok_calls: number | null
+          output_tokens: number | null
+          some_unpriced: boolean | null
+        }
+        Relationships: []
+      }
       v_calendar_feed: {
         Row: {
           candidate_id: string | null
@@ -2212,6 +2363,54 @@ export type Database = {
       }
     }
     Functions: {
+      add_people_from_list: {
+        Args: { p_mandate: string | null; p_people: Json }
+        Returns: Json
+      }
+      ai_cost_this_month: { Args: never; Returns: number }
+      people_already_here: {
+        Args: { p_mandate?: string; p_people: Json }
+        Returns: {
+          candidate_id: string | null
+          current_firm: string | null
+          deletion_requested: boolean | null
+          full_name: string | null
+          has_linkedin: boolean | null
+          idx: number
+          last_called_at: string | null
+          matched_on: string | null
+          on_mandate: boolean
+          owner_id: string | null
+          pqe_today: number | null
+          blocked: boolean
+          works_at_client: boolean
+        }[]
+      }
+      recall_board: {
+        Args: { p_per_mandate?: number }
+        Returns: {
+          candidate_id: string
+          city: string | null
+          client: string
+          full_name: string
+          last_called_at: string | null
+          last_recruiter_id: string | null
+          mandate_id: string
+          mandate_owner: string | null
+          pqe_today: number | null
+          reasons: string[]
+          score: number
+          title: string
+        }[]
+      }
+      set_recall_dismissal: {
+        Args: { p_candidate: string; p_mandate: string; p_not_a_fit?: boolean }
+        Returns: undefined
+      }
+      undo_list_adds: {
+        Args: { p_candidates: string[]; p_entries: string[] }
+        Returns: number
+      }
       admin_upsert_member: {
         Args: {
           p_email: string

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { History } from "lucide-react";
 import { ButtonLink } from "@/components/form";
+import { LinkedinListButton } from "@/components/linkedin-list";
 import { Badge, Card, Page, PageHeader, TableSkeleton, Tile } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { getTeamNames } from "@/lib/auth/member";
@@ -176,6 +177,11 @@ async function MandateScreen({ params }: { params: Params }) {
         }
         actions={
           <>
+            <LinkedinListButton
+              label="From LinkedIn"
+              team={team}
+              mandate={{ id, label: `${m.clients?.display_name ?? ""}, ${m.title}`, client: m.clients?.display_name ?? "the client" }}
+            />
             <AddCandidate mandateId={id} />
             <ButtonLink href={`/mandates/${id}/edit`}>Edit</ButtonLink>
           </>

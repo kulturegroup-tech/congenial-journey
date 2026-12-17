@@ -23,6 +23,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <IntakeCount />
               </Suspense>
             ),
+            "/recall": (
+              <Suspense fallback={null}>
+                <RecallCount />
+              </Suspense>
+            ),
           }}
           top={
             <Suspense fallback={null}>
@@ -115,6 +120,23 @@ async function Bell() {
       .is("read_at", null),
   ]);
   return <BellMenu notes={data ?? []} unread={count ?? 0} />;
+}
+
+/** New Recall suggestions for me: people who fit a mandate that just opened, not yet looked at. */
+async function RecallCount() {
+  if (!isSupabaseConfigured) return null;
+  const session = await getSession();
+  if (session.state !== "member") return null;
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("recipient_id", session.member.id)
+    .eq("kind", "reengagement")
+    .is("read_at", null);
+  return count ? (
+    <span className="ml-auto grid h-5 min-w-[22px] place-items-center rounded-full bg-sage px-1.5 text-[12px] font-semibold tabular-nums text-hero">{count > 99 ? "99+" : count}</span>
+  ) : null;
 }
 
 /** How many things in Intake wait for someone: read and ready, couldn't be read, or not read yet. */

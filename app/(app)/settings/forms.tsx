@@ -3,11 +3,13 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useToast } from "@/components/toast";
 import { createClient } from "@/lib/supabase/client";
-import { Button, ButtonAnchor, Dialog, Field, FormMessage, Input, SubmitButton, Textarea, TextButton } from "@/components/form";
+import { Button, ButtonAnchor, Dialog, Field, FormMessage, Input, Select, SubmitButton, Textarea, TextButton } from "@/components/form";
 import type { ActionState } from "@/lib/forms";
 import { useSearchParams } from "next/navigation";
-import { addPracticeArea, changeMyPin, disconnectGoogle, saveFirmSettings, saveMember, setCalendarSync, setCvReading, setLogo, setMemberActive } from "./actions";
+import { addPracticeArea, changeMyPin, disconnectGoogle, loadGmailLabels, saveFirmSettings, saveMember, setCalendarSync, setCvReading, setGmailIntake, setLogo, setMemberActive } from "./actions";
 import { pingCalendarSync } from "@/components/calendar-ping";
+import { pingGmailIntake } from "@/components/gmail-ping";
+import { BRAND_NAME } from "@/lib/brand";
 import { formatDateTime } from "@/lib/format";
 
 export function MemberDialog({ member }: { member?: { full_name: string; email: string; is_admin: boolean } }) {
@@ -369,6 +371,103 @@ export function GoogleConnect({
       ) : (
         <p className="text-muted">Not set up yet: the firm&apos;s Google admin does a one-time setup first (Priyanshi has the steps).</p>
       )}
+      {err ? <p className="text-danger">{err}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Settings → Google → CVs from a Gmail label: the person picks one of their own labels (read live from
+ * their Gmail), and the PDF and Word files attached to mail there come into Intake by themselves.
+ */
+export function GmailIntakeForm({
+  on,
+  labelName,
+  state,
+  aiOn,
+}: {
+  on: boolean;
+  labelName: string | null;
+  state: { checked_at: string | null; brought_in: number; last_error: string | null } | null;
+  aiOn: boolean;
+}) {
+  const [labels, setLabels] = useState<{ id: string; name: string }[] | null>(null);
+  const [pick, setPick] = useState("");
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const load = () =>
+    start(async () => {
+      setErr(null);
+      const r = await loadGmailLabels();
+      if (r.error) return setErr(r.error);
+      setLabels(r.labels ?? []);
+      setPick(r.labels?.[0]?.id ?? "");
+    });
+  const save = (turnOn: boolean) =>
+    start(async () => {
+      setErr(null);
+      const r = await setGmailIntake(turnOn, pick);
+      if (r.error) return setErr(r.error);
+      setLabels(null);
+      if (turnOn) void pingGmailIntake(true);
+    });
+
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="font-medium">CVs from a Gmail label</p>
+      {on && !labels ? (
+        <>
+          <p>
+            On: PDF and Word files attached to mail in your label <b>{labelName ?? "—"}</b> come into Intake by themselves
+            {aiOn ? " and are read there" : ""}.
+          </p>
+          <p className="text-[12px] text-muted">
+            {state?.checked_at ? `Last checked ${formatDateTime(state.checked_at)}. ` : "Not checked yet. "}
+            {state?.brought_in ? `${state.brought_in} brought in so far. ` : ""}
+            {state?.last_error ? <span className="text-warn">{state.last_error}</span> : null}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={pending} onClick={load}>
+              {pending ? "Opening Gmail…" : "Change label"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => save(false)}>
+              Turn off
+            </Button>
+          </div>
+        </>
+      ) : labels ? (
+        labels.length ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={pick} onChange={(e) => setPick(e.target.value)} className="w-auto min-w-[14rem]" aria-label="Your Gmail label">
+              {labels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+            <Button size="sm" variant="primary" disabled={pending || !pick} onClick={() => save(true)}>
+              {pending ? "Saving…" : on ? "Use this label" : "Turn on"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => setLabels(null)}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <p className="text-muted">You have no labels of your own in Gmail yet. Make one (say &ldquo;CVs&rdquo;), then come back.</p>
+        )
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="secondary" disabled={pending} onClick={load}>
+            {pending ? "Opening Gmail…" : "Choose a label"}
+          </Button>
+          <span className="text-[12px] text-muted">Off</span>
+        </div>
+      )}
+      <p className="max-w-2xl text-[12px] text-muted">
+        Make a label in Gmail (say &ldquo;CVs&rdquo;) and a Gmail filter that puts job applications in it. {BRAND_NAME} looks in that label only, never your
+        other mail. It brings in the PDF and Word files attached, keeping who sent each one and the subject, never the email&apos;s text. New CVs
+        arrive while anyone on the team has {BRAND_NAME} open; when nobody does, they come in the next time someone opens it.
+      </p>
       {err ? <p className="text-danger">{err}</p> : null}
     </div>
   );

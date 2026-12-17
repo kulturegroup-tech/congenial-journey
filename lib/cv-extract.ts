@@ -18,6 +18,8 @@ export type CvExtract = {
   work_history: CvJob[];
   practice_areas: string[];
   highlights: string[];
+  /** LinkedIn's own Save to PDF, not a CV the person wrote: never filed or shared as their CV. */
+  linkedin_profile?: boolean;
 };
 
 export const CV_TOOL_NAME = "record_candidate";
@@ -32,7 +34,8 @@ Rules:
 - qualified_on is the month they qualified as a lawyer: enrolment with a Bar Council or admission as a solicitor. If that isn't stated, use the start of their first full-time legal job after the law degree. Internships and trainee stints during the degree don't count. Format YYYY-MM.
 - graduation_year is the year of the law degree (LLB, BA LLB, BBA LLB and so on), not a master's.
 - practice_areas: at most 4 from the given list, only those their work clearly shows, the main one first.
-- highlights: 3 or 4 lines, each under 20 words, on what a recruiter should notice: years and kind of work, notable firms and clients, deal or matter types, rankings, scholarships, languages. Plain facts from the CV. No praise words, no opinions, nothing from the "never record" list.`;
+- highlights: 3 or 4 lines, each under 20 words, on what a recruiter should notice: years and kind of work, notable firms and clients, deal or matter types, rankings, scholarships, languages. Plain facts from the CV. No praise words, no opinions, nothing from the "never record" list.
+- linkedin_profile: true only when the document is a LinkedIn profile exported with LinkedIn's Save to PDF (LinkedIn's own layout: a Contact block with a www.linkedin.com/in/ address, Top Skills, Summary, Experience, "Page 1 of N"), not a CV the person wrote. Otherwise false.`;
 
 /** The tool the AI must call. Its input is the record; the practice list is the firm's own. */
 export function cvTool(practices: string[]) {
@@ -69,6 +72,7 @@ export function cvTool(practices: string[]) {
         },
         practice_areas: { type: "array", items: { type: "string", enum: practices }, description: "At most 4, main one first" },
         highlights: { type: "array", items: { type: "string" }, description: "3 or 4 short factual lines" },
+        linkedin_profile: { type: "boolean", description: "True if this is LinkedIn's own Save to PDF export, not a CV" },
       },
       required: ["full_name", "phones", "emails", "work_history", "practice_areas", "highlights"],
     },
@@ -151,6 +155,7 @@ export function tidyExtract(raw: unknown, practices: string[], today = new Date(
     work_history: jobs,
     practice_areas: areas,
     highlights,
+    linkedin_profile: r.linkedin_profile === true,
   };
 }
 

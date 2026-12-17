@@ -13,6 +13,7 @@ import { ago, formatPqe } from "@/lib/format";
 import { profileUrl } from "@/lib/linkedin";
 import { BRAND_NAME } from "@/lib/brand";
 import { findMatches, fromLabel, isStrong, openRolesThatFit, type Fit, type Match } from "@/lib/intake";
+import { googleConfig } from "@/lib/google/server";
 import { DiscardButton, IntakeSources, ReadButton, RestoreButton } from "./widgets";
 
 export const metadata: Metadata = { title: "Intake" };
@@ -56,13 +57,13 @@ async function IntakeBody({ searchParams }: { searchParams: SP }) {
   const show = one(sp.show) === "added" ? "added" : one(sp.show) === "discarded" ? "discarded" : "open";
   const since = weekAgo();
   const supabase = await createClient();
-  const [{ data: settings }, session, team, open, cameIn, addedThisWeek, addedAll, discardedAll, list] = await Promise.all([
+  const [{ data: settings }, session, team, open, cameIn, addedThisWeek, addedAll, discardedAll, list, active, gmailOn, gmailRun, gmailStates] = await Promise.all([
     supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle(),
     getSession(),
     getTeamNames(),
     supabase
       .from("cv_inbox")
-      .select("id, file_name, status, extracted, error, uploaded_by, created_at, updated_at, source, profile_url")
+      .select("id, file_name, status, extracted, error, uploaded_by, created_at, updated_at, source, profile_url, email_from")
       .in("status", ["uploaded", "reading", "ready", "failed"])
       .order("created_at", { ascending: false })
       .limit(300),
@@ -74,11 +75,25 @@ async function IntakeBody({ searchParams }: { searchParams: SP }) {
       ? null
       : supabase
           .from("cv_inbox")
-          .select("id, file_name, source, extracted, uploaded_by, updated_at, candidate_id, candidates(full_name)")
+          .select("id, file_name, source, extracted, uploaded_by, updated_at, candidate_id, email_from, candidates(full_name)")
           .eq("status", show === "added" ? "saved" : "discarded")
           .order("updated_at", { ascending: false })
           .limit(50),
+    // Open mandates, for "add the people in a LinkedIn list to…".
+    supabase.from("v_mandate_board").select("id, client, title").eq("status", "active").order("client").order("title"),
+    // CVs from a Gmail label: who has it on, and how the last look went.
+    supabase.from("google_connections").select("member_id, gmail_label_name").eq("gmail_intake", true).eq("status", "connected"),
+    supabase.from("intake_sync_state").select("last_run_at").eq("id", true).maybeSingle(),
+    supabase.from("gmail_intake_state").select("member_id, last_error"),
   ]);
+  const gmail = {
+    ready: !!googleConfig(),
+    on: (gmailOn.data ?? []).map((g) => ({ name: team[g.member_id] ?? "Someone", label: g.gmail_label_name ?? "a label" })),
+    lastRun: gmailRun.data?.last_run_at ?? null,
+    problem:
+      (gmailStates.data ?? []).filter((g) => g.last_error && (gmailOn.data ?? []).some((o) => o.member_id === g.member_id)).map((g) => `${(team[g.member_id] ?? "Someone").split(" ")[0]}: ${g.last_error}`)[0] ?? null,
+  };
+  const mandates = (active.data ?? []).filter((m) => m.id).map((m) => ({ id: m.id!, label: `${m.client ?? ""}, ${m.title ?? ""}`, client: m.client ?? "the client" }));
   const isAdmin = session.state === "member" && session.member.is_admin;
   const on = !!settings?.ai_cv_reading;
   const keySet = cvReaderKeySet();
@@ -136,7 +151,7 @@ async function IntakeBody({ searchParams }: { searchParams: SP }) {
           Switched on, but reading isn&apos;t set up on the server yet, so nothing can be read. Priyanshi sets it up; nothing else is needed from you.
         </Card>
       ) : (
-        <IntakeSources key={`${from ?? ""}|${pdf ?? ""}`} from={from} pdf={pdf} team={team} />
+        <IntakeSources key={`${from ?? ""}|${pdf ?? ""}`} from={from} pdf={pdf} team={team} mandates={mandates} gmail={gmail} />
       )}
 
       <section>
@@ -197,7 +212,10 @@ async function IntakeBody({ searchParams }: { searchParams: SP }) {
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-[13px] text-muted">{fromLabel(r.source, r.file_name)}</td>
+                    <td className="whitespace-nowrap text-[13px] text-muted">
+                      {fromLabel(r.source, r.file_name)}
+                      {r.email_from ? <span className="block max-w-[14rem] truncate text-[12px] text-faint">from {r.email_from}</span> : null}
+                    </td>
                     <td className="whitespace-nowrap text-[13px]">{pqe != null ? formatPqe(pqe) : <span className="text-faint">—</span>}</td>
                     <td className="text-[13px]">
                       {!c ? (

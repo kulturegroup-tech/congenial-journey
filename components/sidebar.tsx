@@ -3,7 +3,7 @@
 import Link from "@/components/fast-link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { BriefcaseBusiness, Building2, CalendarDays, Inbox, IndianRupee, Search, Settings, Sun, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, CalendarDays, History, Inbox, IndianRupee, Search, Settings, Sun, Users } from "lucide-react";
 import { BRAND_NAME, BRAND_SHORT } from "@/lib/brand";
 
 // Work you do every day first, then the firm's books and set-up.
@@ -13,6 +13,7 @@ const groups = [
     items: [
       { href: "/today", label: "Today", icon: Sun },
       { href: "/intake", label: "Intake", icon: Inbox },
+      { href: "/recall", label: "Recall", icon: History },
       { href: "/mandates", label: "Mandates", icon: BriefcaseBusiness },
       { href: "/candidates", label: "Candidates", icon: Users },
     ],

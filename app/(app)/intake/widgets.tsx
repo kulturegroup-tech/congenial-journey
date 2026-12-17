@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Mail, MessageSquareText, Upload, UserRound } from "lucide-react";
+import { FileText, ListChecks, Mail, Upload, UserRound } from "lucide-react";
 import { BRAND_NAME } from "@/lib/brand";
 import Link from "@/components/fast-link";
-import { Button, Input, Textarea } from "@/components/form";
+import { Button, ButtonLink, Input, Textarea } from "@/components/form";
+import { LinkedinListButton } from "@/components/linkedin-list";
+import { pingGmailIntake } from "@/components/gmail-ping";
 import { useToast } from "@/components/toast";
 import { navigateTo } from "@/components/nav-progress";
 import { createClient } from "@/lib/supabase/client";
@@ -135,23 +137,76 @@ function SourceIcon({ children }: { children: ReactNode }) {
   return <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface text-accent">{children}</span>;
 }
 
-/** A way in that isn't built yet: shown, so people know it's coming. */
-function SoonTile({ icon, title, line }: { icon: ReactNode; title: string; line: string }) {
+/**
+ * The ways in: CVs, LinkedIn profiles, LinkedIn lists (a job post's comments, a search page), and a
+ * Gmail label. Opened from the Clipper (?from= or &pdf=), the LinkedIn panel is already open.
+ */
+export type GmailStatus = { ready: boolean; on: { name: string; label: string }[]; lastRun: string | null; problem: string | null };
+
+/** CVs from a Gmail label: who has it on, when it last looked, and Check now. Set up per person in Settings. */
+function GmailTile({ gmail }: { gmail: GmailStatus }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    const r = await pingGmailIntake(true);
+    setBusy(false);
+    router.refresh();
+    toast({
+      message: !r
+        ? "Couldn't reach the server. Try again."
+        : r.skipped === "recent"
+          ? "Checked a moment ago. Try again in a few seconds."
+          : r.brought
+            ? `${r.brought} new CV${r.brought === 1 ? "" : "s"} brought in${r.read ? `, ${r.read} read so far` : ""}.`
+            : r.read
+              ? `Nothing new in the label; ${r.read} read.`
+              : "Nothing new in the label.",
+    });
+  };
+  const who = gmail.on.map((p) => `${p.name.split(" ")[0]} (${p.label})`);
   return (
-    <div className="flex min-h-[10.5rem] flex-col gap-2 rounded-3xl bg-side p-5">
-      <SourceIcon>{icon}</SourceIcon>
-      <p className="mt-1 text-[16px] font-semibold">{title}</p>
-      <p className="text-[13px] text-muted">{line}</p>
-      <span className="mt-auto self-start rounded-full bg-surface px-2.5 py-0.5 text-[12px] font-medium text-muted ring-1 ring-line">Coming next</span>
+    <div className="flex min-h-[10.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-dashed border-accent/25 bg-clay/70 p-5">
+      <SourceIcon>
+        <Mail size={18} strokeWidth={1.75} />
+      </SourceIcon>
+      <p className="mt-1 text-[16px] font-semibold">A Gmail label</p>
+      {gmail.on.length ? (
+        <p className="text-[13px] text-muted">
+          On for {who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0]}. CVs emailed there come in by themselves
+          {gmail.lastRun ? `; last looked ${ago(gmail.lastRun)}` : ""}.{gmail.problem ? <span className="block text-warn">{gmail.problem}</span> : null}
+        </p>
+      ) : (
+        <p className="text-[13px] text-muted">CVs emailed to a label in your Gmail come in here by themselves. Each person turns it on for their own mailbox.</p>
+      )}
+      <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        {gmail.on.length ? (
+          <Button size="sm" variant="primary" disabled={busy} onClick={check}>
+            {busy ? "Looking…" : "Check now"}
+          </Button>
+        ) : null}
+        <ButtonLink href="/settings#google" size="sm" variant={gmail.on.length ? "ghost" : "outline"}>
+          {gmail.on.length ? "Settings" : gmail.ready ? "Set it up" : "Connect Google first"}
+        </ButtonLink>
+      </div>
     </div>
   );
 }
 
-/**
- * The ways in: CVs, LinkedIn profiles, and what's coming (a Gmail label, a job post's comments).
- * Opened from the Clipper (?from= or &pdf=), the LinkedIn panel is already open.
- */
-export function IntakeSources({ from, pdf, team }: { from?: string; pdf?: string; team: Record<string, string> }) {
+export function IntakeSources({
+  from,
+  pdf,
+  team,
+  mandates,
+  gmail,
+}: {
+  from?: string;
+  pdf?: string;
+  team: Record<string, string>;
+  mandates: { id: string; label: string; client: string }[];
+  gmail: GmailStatus;
+}) {
   const { items, take } = useCvUploads();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -213,8 +268,17 @@ export function IntakeSources({ from, pdf, team }: { from?: string; pdf?: string
           </div>
         </div>
 
-        <SoonTile icon={<Mail size={18} strokeWidth={1.75} />} title="A Gmail label" line="CVs emailed to your careers address arrive here by themselves." />
-        <SoonTile icon={<MessageSquareText size={18} strokeWidth={1.75} />} title="Post comments" line="Paste the comments under a job post; every name and CV lands here." />
+        <GmailTile gmail={gmail} />
+        <div className="flex min-h-[10.5rem] flex-col gap-2 rounded-3xl border-[1.5px] border-dashed border-accent/25 bg-accent-soft/70 p-5">
+          <SourceIcon>
+            <ListChecks size={18} strokeWidth={1.75} />
+          </SourceIcon>
+          <p className="mt-1 text-[16px] font-semibold">LinkedIn lists</p>
+          <p className="text-[13px] text-muted">The comments under your job post, or a page of search results. Paste it, tick who to add.</p>
+          <div className="mt-auto pt-1">
+            <LinkedinListButton label="Paste a list" size="sm" team={team} mandates={mandates} />
+          </div>
+        </div>
       </div>
 
       {linkedin ? <LinkedinIntake from={from} pdf={pdf} team={team} /> : null}

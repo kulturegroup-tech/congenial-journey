@@ -6,6 +6,7 @@ import { ContextMenuProvider } from "./context-menu";
 import { FreshOnReturn } from "./fresh-on-return";
 import { ThemeWatcher } from "./theme";
 import { CalendarPing } from "./calendar-ping";
+import { GmailPing } from "./gmail-ping";
 import { LogCallButton } from "./log-call";
 import { NavProgress } from "./nav-progress";
 import { Ripples } from "./motion";
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <FreshOnReturn />
         <ThemeWatcher />
         <CalendarPing />
+        <GmailPing />
       </ContextMenuProvider>
     </ToastProvider>
   );

@@ -120,7 +120,7 @@ export function SuggestionShelf({ mandateId, mandateName, people }: { mandateId:
           onClick={() =>
             start(async () => {
               const r = await dismissSuggestions(mandateId);
-              toast({ message: r.error ?? "Hidden. They're still on the mandate page under Suggested." });
+              toast({ message: r.error ?? "Hidden for you. They're still on the mandate page and in Recall." });
             })
           }
         >

@@ -68,7 +68,7 @@ check("friday and month end", () => {
 });
 check("quiet mandates and suggestions", () => {
   assert.equal(line({ quiet: { client: "Argus Partners", href: "/m/1", days: 9 } }), "Argus Partners hasn't heard from us in nine days. Today's the day.");
-  assert.equal(line({ suggestion: { mandate: "Khaitan & Co, M&A associate", href: "/m/2", count: 4 } }), "Khaitan & Co, M&A associate has four people you've spoken to before. They're below.");
+  assert.equal(line({ suggestion: { mandate: "Khaitan & Co, M&A associate", href: "/m/2", count: 4 } }), "Khaitan & Co, M&A associate has four people the team has spoken to before. They're in Recall, below.");
 });
 check("names are links", () => {
   const segs = dayLine({ ...base, followUps: [{ ...p("Vikram Shah"), late: 2 }] });

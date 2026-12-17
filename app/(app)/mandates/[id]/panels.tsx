@@ -3,12 +3,12 @@
 import Link from "@/components/fast-link";
 import { useEffect, useState, useTransition } from "react";
 import { Search, UserPlus } from "lucide-react";
-import { Button } from "@/components/form";
+import { Button, TextButton } from "@/components/form";
 import { useToast } from "@/components/toast";
 import { Avatar } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { ago, formatPqe } from "@/lib/format";
-import { addCandidates, setMandateStatus, undoAdds } from "../actions";
+import { addCandidates, setMandateStatus, setNotAFit, undoAdds } from "../actions";
 
 const statuses = [
   ["active", "Active"],
@@ -69,10 +69,12 @@ export type Match = {
 };
 
 /** People we've spoken to before who fit this mandate: the top-priority feature. */
-export function Matches({ mandateId, matches }: { mandateId: string; matches: Match[] }) {
+export function Matches({ mandateId, matches: all }: { mandateId: string; matches: Match[] }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [gone, setGone] = useState<string[]>([]);
   const [pending, start] = useTransition();
   const toast = useToast();
+  const matches = all.filter((m) => !gone.includes(m.candidate_id));
   if (!matches.length)
     return <p className="rounded-xl bg-white/60 px-4 py-4 text-[13px] text-ink/70">What people tell you on screening calls (the firms, cities and roles they want) feeds Recall.</p>;
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
@@ -84,6 +86,25 @@ export function Matches({ mandateId, matches }: { mandateId: string; matches: Ma
       toast({
         message: `${ids.length === 1 ? "1 person" : `${ids.length} people`} added to Yet to speak`,
         action: r.added?.length ? { label: "Undo", onClick: () => start(async () => toast({ message: undoMessage(await undoAdds(r.added!)) })) } : undefined,
+      });
+    });
+  const notAFit = (m: Match) =>
+    start(async () => {
+      const r = await setNotAFit(mandateId, m.candidate_id);
+      if (r.error) return toast({ message: r.error });
+      setGone((g) => [...g, m.candidate_id]);
+      setPicked((p) => p.filter((x) => x !== m.candidate_id));
+      toast({
+        message: `${m.full_name} won't be suggested for this mandate again`,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            start(async () => {
+              const u = await setNotAFit(mandateId, m.candidate_id, false);
+              toast({ message: u.error ?? "Undone" });
+              if (!u.error) setGone((g) => g.filter((x) => x !== m.candidate_id));
+            }),
+        },
       });
     });
   return (
@@ -110,7 +131,19 @@ export function Matches({ mandateId, matches }: { mandateId: string; matches: Ma
                       </span>
                     ))}
                   </span>
-                  <span className="mt-1 block text-[12px] text-muted">{m.last_called_at ? `${m.last_by ?? "Someone"} spoke to them ${ago(m.last_called_at)}` : "Never called"}</span>
+                  <span className="mt-1 flex items-baseline justify-between gap-2 text-[12px] text-muted">
+                    <span>{m.last_called_at ? `${m.last_by ?? "Someone"} spoke to them ${ago(m.last_called_at)}` : "Never called"}</span>
+                    <TextButton
+                      disabled={pending}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        notAFit(m);
+                      }}
+                      className="text-muted"
+                    >
+                      Not a fit
+                    </TextButton>
+                  </span>
                 </span>
               </label>
             </li>

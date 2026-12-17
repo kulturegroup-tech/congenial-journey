@@ -149,9 +149,12 @@ ok(!names.includes('Chitra Dummy'), 'candidate inside cooling-off is left out');
 ok(names.includes('Dev Placeholder'), 'candidate past cooling-off is included');
 ok(!names.includes('Esha Internal'), 'candidate already at the client is left out');
 ok(!names.includes('Farhan Senior'), 'candidate far outside the PQE range is left out');
-const notes = await q(`select recipient_id, title from notifications where mandate_id = $1 order by title`, [M]);
+const notes = await q(`select recipient_id, title, body, dedupe_key from notifications where mandate_id = $1 order by title, dedupe_key`, [M]);
 ok(notes.find(n => n.title.startsWith('Asha')).recipient_id === R2, 'alert goes to the recruiter who spoke to them');
 ok(notes.find(n => n.title.startsWith('Bharat')).recipient_id === R1, 'no call on record: alert goes to the mandate owner');
+const ownerCopy = notes.find(n => n.title.startsWith('Asha') && n.recipient_id === R1);
+ok(ownerCopy && /Recruiter spoke to them last$/.test(ownerCopy.body), "the mandate's owner gets a copy, saying who spoke to them last");
+ok(notes.filter(n => n.title.startsWith('Bharat')).length === 1, 'no copy when the alert already went to the owner');
 
 console.log('\nSeveral practice areas on a mandate');
 {
@@ -170,6 +173,51 @@ console.log('\nSeveral practice areas on a mandate');
   ok((await one(`select practice_areas from mandates where id = $1`, [M3])).practice_areas.join() === 'M&A', 'setting only the single area (an import) resets the list to it');
   await fails(`update mandates set practice_areas = '{"Made-up practice"}' where id = '${M3}'`, /Unknown practice area/, 'an area that isn’t on the list is refused');
   await q(`update mandates set status = 'lost' where id = $1`, [M3]);
+}
+
+console.log('\nRecall for mandate owners, and Not a fit');
+{
+  await q('begin');
+  const board = await q(`select * from recall_board()`);
+  const onM = board.filter((r) => r.mandate_id === M);
+  ok(onM.some((r) => r.full_name === 'Asha Testcase' && r.mandate_owner === R1 && r.client === 'Example Law'),
+     'the Recall board lists every open mandate’s past candidates, with the mandate’s owner');
+  ok(onM.map((r) => r.full_name).sort().join() === (await q(`select full_name from match_candidates_for_mandate($1, 20)`, [M])).map((r) => r.full_name).sort().join(),
+     '…the same people as the mandate page');
+
+  await q(`select set_recall_dismissal($1, $2)`, [M, B]);
+  ok(!(await q(`select full_name from match_candidates_for_mandate($1)`, [M])).some((r) => r.full_name === 'Bharat Sample'),
+     'someone marked not a fit for a mandate is no longer suggested for it');
+  ok((await one(`select count(*)::int as n from notifications where mandate_id = $1 and candidate_id = $2 and read_at is null`, [M, B])).n === 0,
+     '…and the alerts about them for it are cleared for everyone');
+  const lostOther = await id(`insert into mandates (client_id, title, practice_area, pqe_min, pqe_max, city, owner_id)
+    values ($1, 'Second TMT role', 'Technology Transactions', 2, 4, 'Bengaluru', $2)`, [client, R1]);
+  ok((await q(`select full_name from match_candidates_for_mandate($1)`, [lostOther])).some((r) => r.full_name === 'Bharat Sample'),
+     '…but still suggested for other mandates');
+  await q(`select set_recall_dismissal($1, $2, false)`, [M, B]);
+  ok((await q(`select full_name from match_candidates_for_mandate($1)`, [M])).some((r) => r.full_name === 'Bharat Sample'), 'Undo brings them back');
+
+  ok((await one(`select count(*)::int as n from notifications where mandate_id = $1 and candidate_id = $2 and read_at is null`, [M, A])).n === 2,
+     'two people were told about Asha: who spoke to her, and the mandate’s owner');
+  await q(`insert into pipeline_entries (candidate_id, mandate_id) values ($1, $2)`, [A, M]);
+  ok((await one(`select count(*)::int as n from notifications where mandate_id = $1 and candidate_id = $2 and read_at is null`, [M, A])).n === 0,
+     'once she is on the mandate, both alerts are done');
+
+  await db.exec(`set role authenticated`);
+  await as(R2);
+  await q('savepoint s');
+  await fails(`insert into recall_dismissals (mandate_id, candidate_id) values ('${M}', '${D}')`, /row-level security/, 'not a fit is only set through its function');
+  await q('rollback to savepoint s');
+  await q(`select set_recall_dismissal($1, $2)`, [M, D]);
+  ok((await one(`select dismissed_by from recall_dismissals where mandate_id = $1 and candidate_id = $2`, [M, D])).dismissed_by === R2, 'any teammate can mark not a fit, and it says who');
+  await as(OUT);
+  ok((await one(`select count(*)::int as n from recall_dismissals`)).n === 0, 'an outsider sees none of it');
+  await q('savepoint s');
+  await fails(`select set_recall_dismissal('${M}', '${D}')`, /Not allowed/, 'an outsider cannot mark anyone');
+  await q('rollback to savepoint s');
+  await db.exec(`reset role`);
+  await as(R1);
+  await q('rollback');
 }
 
 console.log('\nWhich open mandates someone fits (LinkedIn capture)');
@@ -233,6 +281,76 @@ console.log('\nPasted LinkedIn profiles are cleared after 7 days');
   await fails(`select purge_pasted_profiles()`, /permission denied/, 'nobody signed in can run it');
   await db.exec(`reset role`);
   await q(`delete from cv_inbox where source = 'linkedin_paste'`);
+}
+
+console.log('\nLinkedIn lists (a post’s comments or a search page, pasted into a mandate)');
+{
+  const here = async (people, mandate = null) =>
+    q(`select * from people_already_here($1::jsonb, $2)`, [JSON.stringify(people), mandate]);
+  const rows = await here([
+    { name: 'Asha Testcase', slug: 'asha-testcase-1' },
+    { name: 'Someone Else', emails: ['ASHA.TEST@example.com'] },
+    { name: 'Phone Person', phones: ['90000 00001'] },
+    { name: 'chitra  dummy' },
+    { name: 'Asha Testcase', slug: 'asha-testcase-2' },
+    { name: 'Nina Newperson', slug: 'nina-newperson', firm: 'example law' },
+    { name: 'Esha Internal' },
+  ], M);
+  const at = (i) => rows.filter((r) => r.idx === i);
+  ok(at(0)[0].candidate_id === A && at(0)[0].matched_on === 'linkedin', 'same LinkedIn address: already here');
+  ok(at(1)[0].candidate_id === A && at(1)[0].matched_on === 'email', 'same email, any case: already here, whatever name they used');
+  ok(at(2)[0].candidate_id === A && at(2)[0].matched_on === 'phone', 'same phone, any format: already here');
+  ok(at(3)[0].candidate_id === C && at(3)[0].matched_on === 'name' && at(3)[0].blocked === true,
+     'same name and no LinkedIn on file: maybe them, and the client would refuse their CV as a duplicate');
+  ok(at(4).length === 1 && at(4)[0].candidate_id === null, 'same name but a different LinkedIn address: someone else');
+  ok(at(5)[0].candidate_id === null && at(5)[0].works_at_client === true, 'someone new whose headline names the client (by an alias) works there');
+  ok(at(6)[0].candidate_id === E && at(6)[0].works_at_client === true, 'someone on file at the client works there');
+  ok(rows.filter((r) => r.idx === 0).every((r) => r.on_mandate === false), 'nobody is on the mandate yet');
+
+  await q('begin');
+  await as(R2);
+  const r = (await one(`select add_people_from_list($1, $2::jsonb) as r`, [M, JSON.stringify([
+    { name: 'Nina  Newperson', linkedin_url: 'https://www.linkedin.com/in/nina-newperson', designation: 'Associate', firm: 'Other Firm & Co',
+      city: 'Bengaluru', emails: ['Nina.New@example.com'], phones: ['+91 90000 00042'], pqe_years: 3, note: 'From a LinkedIn post: "Interested"' },
+    { name: 'Omar Freshface', linkedin_url: 'https://www.linkedin.com/in/omar-freshface?trk=x', firm: 'Brand New Firm LLP' },
+    { candidate_id: B, name: 'Bharat Sample', linkedin_url: 'https://www.linkedin.com/in/bharat-sample', designation: 'Senior Associate',
+      firm: 'Southern Partners', note: 'Commented: "Keen"' },
+  ])])).r;
+  ok(r.people.map((p) => p.created).join() === 'true,true,false' && r.entries.length === 3, 'new people are created, known ones reused, and all three go on the mandate');
+  const nina = await one(`select c.*, pqe_years(c.practice_start_date) as pqe from candidates c where c.id = $1`, [r.people[0].candidate_id]);
+  ok(nina.full_name === 'Nina Newperson' && nina.source === 'linkedin_outreach' && nina.owner_id === R2, 'a new person is a LinkedIn outreach candidate, owned by whoever added them');
+  ok(nina.current_firm_id === fOther && nina.designation === 'Associate' && nina.current_city === 'Bengaluru', 'their headline fills role, firm (one already on file) and city');
+  ok(Number(nina.pqe) === 3 && /Interested/.test(nina.notes), 'PQE they stated, and what they wrote, are kept');
+  ok((await one(`select source from candidate_emails where email = 'nina.new@example.com'`)).source === 'candidate'
+     && (await one(`select count(*)::int as n from candidate_phones where phone = '+919000000042'`)).n === 1, 'their email and phone are added');
+  const omar = await one(`select linkedin_url, current_firm_id, current_firm_raw from candidates where id = $1`, [r.people[1].candidate_id]);
+  ok(omar.linkedin_url === null && omar.current_firm_id === null && omar.current_firm_raw === 'Brand New Firm LLP', 'an untidy address is dropped, and a firm not on file stays as typed');
+  ok((await one(`select count(*)::int as n from firms where name = 'Brand New Firm LLP'`)).n === 0, 'a headline never creates a firm');
+  const bharat = await one(`select linkedin_url, designation, current_firm_id, notes from candidates where id = $1`, [B]);
+  ok(bharat.linkedin_url === 'https://www.linkedin.com/in/bharat-sample' && bharat.designation === 'Senior Associate' && /Keen/.test(bharat.notes),
+     'someone already here gets what was missing: their LinkedIn, role, and the note');
+  ok(bharat.current_firm_id === fOther, '…but what we have is never overwritten');
+  const entries = await q(`select stage, owner_id from pipeline_entries where id = any ($1::uuid[])`, [r.entries]);
+  ok(entries.every((e) => e.stage === 'mapped' && e.owner_id === R2), 'everyone starts at Yet to speak, with whoever added them');
+  ok((await one(`select count(*)::int as n from people_already_here($1::jsonb, $2) where on_mandate`, [JSON.stringify([{ name: 'x', slug: 'nina-newperson' }]), M])).n === 1,
+     'the next paste shows them as already on the mandate');
+  const again = (await one(`select add_people_from_list($1, $2::jsonb) as r`, [M, JSON.stringify([{ name: 'Nina Newperson', linkedin_url: 'https://www.linkedin.com/in/nina-newperson' }])])).r;
+  ok(again.people[0].created === false && again.people[0].candidate_id === r.people[0].candidate_id && again.entries.length === 0, 'adding the same person twice changes nothing');
+
+  await as(R3);
+  ok((await one(`select undo_list_adds($1::uuid[], $2::uuid[]) as n`, [r.entries, [r.people[0].candidate_id, r.people[1].candidate_id]])).n === 0, "nobody can undo someone else's add");
+  await as(R2);
+  ok((await one(`select undo_list_adds($1::uuid[], $2::uuid[]) as n`, [r.entries, [r.people[0].candidate_id, r.people[1].candidate_id, B]])).n === 5,
+     'Undo takes all three off the mandate and removes the two people it created');
+  ok((await one(`select count(*)::int as n from candidates where id = $1`, [B])).n === 1, '…never someone who was already here');
+  await as(R1);
+  await q('rollback');
+
+  await fails(`select add_people_from_list('${M}', '[]'::jsonb)`, /Pick at least one/, 'an empty list adds nobody');
+  await fails(`select add_people_from_list(null, (select jsonb_agg(jsonb_build_object('name', 'P' || g)) from generate_series(1, 301) g))`, /At most 300/, 'at most 300 people at a time');
+  await as(OUT);
+  await fails(`select add_people_from_list(null, '[{"name":"X"}]'::jsonb)`, /Not allowed/, 'an outsider adds nobody');
+  await as(R1);
 }
 
 console.log('\nClient contacts on a mandate');
@@ -681,6 +799,67 @@ console.log('\nClient portal');
   await as(R1);
 }
 
+
+console.log('\nAI use and what it costs');
+{
+  await as(R2);
+  await q(`insert into ai_usage (feature, model, input_tokens, output_tokens, cost_usd) values ('cv_reader', 'claude-haiku-5-5', 9000, 700, 0.00125)`);
+  await q(`insert into ai_usage (feature, model, input_tokens, output_tokens, cost_usd, ok) values ('linkedin_list', 'claude-haiku-5-5', 20000, 3000, 0.0035, false)`);
+  await q(`insert into ai_usage (feature, model, input_tokens, output_tokens, cost_usd, created_at)
+           values ('cv_reader', 'claude-haiku-5-5', 1000, 100, 0.5, (date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') - interval '1 minute')`);
+  ok(Number((await one(`select ai_cost_this_month() as c`)).c) === 0.00475, "this month's cost counts this month only (India time)");
+  ok((await one(`select member_id from ai_usage order by id limit 1`)).member_id === R2, 'each call says who made it');
+  const months = await q(`select * from v_ai_usage_by_month order by month desc, feature`);
+  ok(months[0].feature === 'cv_reader' && months[0].calls === 1 && Number(months[0].input_tokens) === 9000, 'Settings sees each month, job by job');
+  ok(months[1].feature === 'linkedin_list' && months[1].ok_calls === 0, '…including the calls that failed');
+  await fails(`insert into ai_usage (feature, model) values ('mind_reader', 'x')`, /check constraint/, 'only the known AI jobs');
+  await as(R1);
+  await q(`update settings set ai_monthly_limit_usd = 5 where id`);
+  ok(Number((await one(`select ai_monthly_limit_usd from settings`)).ai_monthly_limit_usd) === 5, 'an admin can set a monthly limit');
+  await fails(`update settings set ai_monthly_limit_usd = -1 where id`, /check constraint/, 'a limit can’t be negative');
+  await q(`update settings set ai_monthly_limit_usd = null where id`);
+  await db.exec(`set role authenticated`);
+  await as(R2);
+  await q(`update ai_usage set cost_usd = 0 where id is not null`);
+  ok(Number((await one(`select ai_cost_this_month() as c`)).c) === 0.00475, 'nobody can change what was spent');
+  await as(OUT);
+  ok((await one(`select count(*)::int as n from ai_usage`)).n === 0, 'an outsider sees none of it');
+  await db.exec(`reset role`);
+  await as(R1);
+}
+
+console.log('\nCVs from a Gmail label');
+{
+  await db.exec(`set role authenticated`);
+  await as(R2);
+  await q(`update google_connections set status = 'connected', refresh_token_enc = 'v1.iv.tag.ct' where member_id = $1`, [R2]);
+  await fails(`update google_connections set gmail_intake = true where member_id = '${R2}'`, /check constraint/, 'Gmail intake needs a label and a start date');
+  await q(`update google_connections set gmail_intake = true, gmail_label_id = 'Label_7', gmail_label_name = 'CVs', gmail_since = now() - interval '3 days' where member_id = $1`, [R2]);
+  ok((await one(`select gmail_intake from google_connections where member_id = $1`, [R2])).gmail_intake === true, 'a person turns it on for their own mailbox');
+  await as(R1);
+  await q(`update google_connections set gmail_intake = false where member_id = $1`, [R2]);
+  ok((await one(`select gmail_intake from google_connections where member_id = $1`, [R2])).gmail_intake === true, "nobody changes it for a teammate's mailbox");
+
+  await fails(`insert into cv_inbox (file_path, file_name, source) values ('inbox/00000000-0000-4000-8000-000000000009.pdf', 'CV.pdf', 'email')`,
+    /check constraint/, 'an emailed CV says which email it came from');
+  const m1 = await id(`insert into cv_inbox (file_path, file_name, source, uploaded_by, email_ref, email_message_id, email_from, email_subject, email_received_at)
+    values ('inbox/00000000-0000-4000-8000-000000000010.pdf', 'Asha CV.pdf', 'email', $1, '18c0ffee/2', '18c0ffee', 'asha.test@example.com', 'Application: TMT associate', now())`, [R2]);
+  ok(m1, 'each attachment becomes its own Intake item, marked with whose mailbox it came from');
+  await fails(`insert into cv_inbox (file_path, file_name, source, email_ref) values ('inbox/00000000-0000-4000-8000-000000000011.pdf', 'Asha CV.pdf', 'email', '18c0ffee/2')`,
+    /duplicate key/, 'the same attachment never comes in twice');
+
+  await q(`insert into gmail_intake_state (member_id, checked_at, seen_ids, brought_in) values ($1, now(), '{18c0ffee}', 1)`, [R2]);
+  await q(`update gmail_intake_state set brought_in = brought_in + 1 where member_id = $1`, [R2]);
+  ok((await one(`select brought_in from gmail_intake_state where member_id = $1`, [R2])).brought_in === 2, "any teammate's open tab can record where a mailbox's check got to");
+  ok((await q(`update intake_sync_state set running_until = now() + interval '2 minutes' where id and running_until < now() returning id`)).length === 1
+     && (await q(`update intake_sync_state set running_until = now() + interval '2 minutes' where id and running_until < now() returning id`)).length === 0,
+     'one mailbox check at a time for the whole team');
+  await as(OUT);
+  ok((await one(`select count(*)::int as n from gmail_intake_state`)).n === 0 && (await one(`select count(*)::int as n from intake_sync_state`)).n === 0, 'an outsider sees none of it');
+  await db.exec(`reset role`);
+  await as(R1);
+  await q(`delete from cv_inbox where id = $1`, [m1]);
+}
 
 console.log('\nSafe updates');
 // Supabase runs API requests with safeupdate on: UPDATE or DELETE without WHERE fails at runtime

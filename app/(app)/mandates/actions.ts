@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { googleConfig, originFromHeaders } from "@/lib/google/server";
 import { sendShareEmail, shareEmailProblem, type ShareEmail, type ShareEmailResult } from "@/lib/share-email";
 import { all, dbError, moneyProblem, monthlyToAnnual, num, text, type ActionState } from "@/lib/forms";
+import { formatDate } from "@/lib/format";
+import { listNote, MAX_LIST_PEOPLE, profileUrl, type ListKind } from "@/lib/linkedin-list";
 import type { Database } from "@/lib/database.types";
 
 type Stage = Database["public"]["Enums"]["pipeline_stage"];
@@ -139,6 +141,85 @@ export async function undoAdds(entryIds: string[]) {
   if (error) return { error: dbError(error) };
   refreshAll();
   return { ok: true, removed: data ?? 0 };
+}
+
+/** Someone ticked in a pasted LinkedIn list: a person already here (candidate_id), or someone new. */
+export type ListPick = {
+  candidate_id: string | null;
+  name: string;
+  url: string | null;
+  headline: string | null;
+  designation: string | null;
+  firm: string | null;
+  city: string | null;
+  comment: string | null;
+  emails: string[];
+  phones: string[];
+  pqe_years: number | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const short = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const strings = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 120)).slice(0, max) : []);
+
+/**
+ * Adds the people ticked in a pasted LinkedIn list: new ones become candidates (LinkedIn outreach,
+ * owned by whoever adds them), known ones get what was missing, and with a mandate everyone goes on it
+ * at Yet to speak. Each gets a note saying where they came from and what they wrote. Returns what Undo
+ * needs: the new entries and the people this add created.
+ */
+export async function addPeopleFromList(
+  mandateId: string | null,
+  kind: ListKind,
+  picks: ListPick[],
+): Promise<{ error?: string; created?: string[]; entries?: string[]; count?: number }> {
+  const { supabase } = await me();
+  if (!Array.isArray(picks) || !picks.length) return { error: "Tick at least one person." };
+  if (picks.length > MAX_LIST_PEOPLE) return { error: `At most ${MAX_LIST_PEOPLE} people at a time.` };
+  if (mandateId !== null && !UUID.test(mandateId)) return { error: "That mandate isn't right. Reload the page." };
+  const on = formatDate(new Date());
+  const people = picks.map((p) => {
+    const known = typeof p.candidate_id === "string" && UUID.test(p.candidate_id) ? p.candidate_id : null;
+    const comment = short(p.comment, 300);
+    const headline = short(p.headline, 200);
+    return {
+      candidate_id: known,
+      name: short(p.name, 120),
+      linkedin_url: profileUrl(p.url),
+      designation: short(p.designation, 120),
+      firm: short(p.firm, 120),
+      city: short(p.city, 60),
+      emails: strings(p.emails, 4),
+      phones: strings(p.phones, 3),
+      pqe_years: typeof p.pqe_years === "number" && Number.isFinite(p.pqe_years) ? p.pqe_years : null,
+      // Someone already here only gets a note when they wrote something.
+      note: !known || comment ? listNote({ comment, headline }, kind === "search_results" || kind === "post_comments" ? kind : "other", on) : null,
+    };
+  });
+  const { data, error } = await supabase.rpc("add_people_from_list", { p_mandate: mandateId, p_people: people });
+  if (error) return { error: dbError(error) };
+  const r = (data ?? {}) as { people?: { candidate_id: string; created: boolean }[]; entries?: string[] };
+  refreshAll();
+  return { created: (r.people ?? []).filter((x) => x.created).map((x) => x.candidate_id), entries: r.entries ?? [], count: r.people?.length ?? 0 };
+}
+
+/** Undo of a list add, within 15 minutes: off the mandate, and the people it created removed. */
+export async function undoPeopleFromList(entries: string[], created: string[]) {
+  const { supabase } = await me();
+  const { data, error } = await supabase.rpc("undo_list_adds", { p_entries: entries.filter((x) => UUID.test(x)), p_candidates: created.filter((x) => UUID.test(x)) });
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  return { ok: true, removed: data ?? 0 };
+}
+
+/** Recall's "Not a fit": this person won't be suggested for this mandate again, to anyone. false undoes it. */
+export async function setNotAFit(mandateId: string, candidateId: string, notAFit = true) {
+  const { supabase } = await me();
+  if (!UUID.test(mandateId) || !UUID.test(candidateId)) return { error: "That suggestion isn't right. Reload the page." };
+  const { error } = await supabase.rpc("set_recall_dismissal", { p_mandate: mandateId, p_candidate: candidateId, p_not_a_fit: notAFit });
+  if (error) return { error: dbError(error) };
+  refreshAll();
+  return { ok: true };
 }
 
 /** "Not now" on a suggestion: hides it for me. */

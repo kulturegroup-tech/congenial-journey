@@ -124,7 +124,10 @@ export async function disconnectGoogle() {
   const key = googleConfig()?.tokenKey;
   const token = row?.refresh_token_enc && key ? openToken(row.refresh_token_enc, key) : null;
   if (token) await revokeToken(token);
-  const { error } = await supabase.from("google_connections").update({ status: "disconnected", refresh_token_enc: null, last_error: null }).eq("member_id", uid);
+  const { error } = await supabase
+    .from("google_connections")
+    .update({ status: "disconnected", refresh_token_enc: null, last_error: null, gmail_intake: false })
+    .eq("member_id", uid);
   if (error) return { error: dbError(error) };
   forgetAccessToken(uid);
   refreshAll();
@@ -139,6 +142,55 @@ export async function setCalendarSync(on: boolean) {
   if (!uid) return { error: "You're signed out." };
   const { error } = await supabase.from("google_connections").update({ calendar_sync: on }).eq("member_id", uid);
   if (error) return { error: dbError(error) };
+  refreshAll();
+  return { ok: true };
+}
+
+async function myId() {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  return { supabase, uid: (claims?.claims?.sub as string | undefined) ?? null };
+}
+
+/** The signed-in person's own Gmail labels, read live from Gmail (nothing is kept). */
+export async function loadGmailLabels(): Promise<{ labels?: { id: string; name: string }[]; error?: string }> {
+  const { supabase, uid } = await myId();
+  if (!uid) return { error: "You're signed out." };
+  const { myGmailLabels } = await import("@/lib/google/gmail-intake");
+  return myGmailLabels(supabase, uid);
+}
+
+/**
+ * CVs from a Gmail label, for the signed-in person's own mailbox only: on with a label (mail from a few
+ * days before now on is brought in), or off. Switching to another label starts that label afresh.
+ */
+export async function setGmailIntake(on: boolean, labelId?: string) {
+  const { supabase, uid } = await myId();
+  if (!uid) return { error: "You're signed out." };
+  if (!on) {
+    const { error } = await supabase.from("google_connections").update({ gmail_intake: false }).eq("member_id", uid);
+    if (error) return { error: dbError(error) };
+    refreshAll();
+    return { ok: true };
+  }
+  const { myGmailLabels } = await import("@/lib/google/gmail-intake");
+  const mine = await myGmailLabels(supabase, uid);
+  if (mine.error) return { error: mine.error };
+  const label = mine.labels?.find((l) => l.id === labelId);
+  if (!label) return { error: "Pick one of your Gmail labels." };
+  const { data: row } = await supabase.from("google_connections").select("gmail_intake, gmail_label_id, gmail_since").eq("member_id", uid).maybeSingle();
+  const same = row?.gmail_label_id === label.id && row?.gmail_since;
+  const { error } = await supabase
+    .from("google_connections")
+    .update({
+      gmail_intake: true,
+      gmail_label_id: label.id,
+      gmail_label_name: label.name,
+      gmail_since: same ? row!.gmail_since : new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    })
+    .eq("member_id", uid);
+  if (error) return { error: dbError(error) };
+  if (!same) await supabase.from("gmail_intake_state").update({ checked_at: null, seen_ids: [], last_error: null }).eq("member_id", uid);
   refreshAll();
   return { ok: true };
 }

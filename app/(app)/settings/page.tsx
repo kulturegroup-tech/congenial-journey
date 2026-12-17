@@ -7,7 +7,8 @@ import { getSession } from "@/lib/auth/member";
 import { cvReaderKeySet } from "@/lib/ai/cv-reader";
 import { AppearancePicker } from "@/components/theme";
 import { googleConfig } from "@/lib/google/server";
-import { ActiveToggle, CvReadingSwitch, FirmForm, GoogleConnect, LogoForm, MemberDialog, PinForm, PracticeAreaForm } from "./forms";
+import { BRAND_NAME } from "@/lib/brand";
+import { ActiveToggle, CvReadingSwitch, FirmForm, GmailIntakeForm, GoogleConnect, LogoForm, MemberDialog, PinForm, PracticeAreaForm } from "./forms";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -30,18 +31,20 @@ export default function SettingsPage() {
 
 async function SettingsBody() {
   const supabase = await createClient();
-  const [session, team, settings, practices, google, syncState] = await Promise.all([
+  const [session, team, settings, practices, google, syncState, gmailState] = await Promise.all([
     getSession(),
     supabase.from("team_members").select("id, full_name, email, is_admin, active").order("active", { ascending: false }).order("full_name"),
     supabase.from("settings").select("*").single(),
     supabase.from("practice_areas").select("name").eq("active", true).order("sort"),
-    supabase.from("google_connections").select("member_id, google_email, status, connected_at, calendar_sync"),
+    supabase.from("google_connections").select("member_id, google_email, status, connected_at, calendar_sync, gmail_intake, gmail_label_name"),
     supabase.from("calendar_sync_state").select("last_run_at, last_error").eq("id", true).maybeSingle(),
+    supabase.from("gmail_intake_state").select("member_id, checked_at, brought_in, last_error"),
   ]);
   const me = session.state === "member" ? session.member : null;
   const isAdmin = !!me?.is_admin;
   const googleOf = new Map((google.data ?? []).map((g) => [g.member_id, g]));
   const myGoogle = me ? (googleOf.get(me.id) ?? null) : null;
+  const myGmailState = me ? ((gmailState.data ?? []).find((g) => g.member_id === me.id) ?? null) : null;
 
   return (
     <div className="max-w-4xl space-y-8">
@@ -105,10 +108,18 @@ async function SettingsBody() {
         <h2 className="mb-2.5 text-[16px] font-semibold">Google account</h2>
         <Card className="space-y-3 p-5">
           <p className="max-w-2xl text-[14px] text-muted">
-            Connect your work Google account so Covaro can send CV shares from your Gmail, show the emails with a candidate or client, and keep calls and
-            interviews in step with your Google Calendar. Emails are read live from Gmail when you look; Covaro doesn&apos;t keep copies.
+            Connect your work Google account so {BRAND_NAME} can send CV shares from your Gmail, bring in CVs from a Gmail label, and keep calls and
+            interviews in step with your Google Calendar. {BRAND_NAME} doesn&apos;t keep copies of your emails.
           </p>
           <GoogleConnect ready={!!googleConfig()} mine={myGoogle} lastSync={{ at: syncState.data?.last_run_at ?? null, error: syncState.data?.last_error ?? null }} />
+          {myGoogle?.status === "connected" ? (
+            <GmailIntakeForm
+              on={!!myGoogle.gmail_intake}
+              labelName={myGoogle.gmail_label_name}
+              state={myGmailState}
+              aiOn={!!settings.data?.ai_cv_reading}
+            />
+          ) : null}
         </Card>
       </section>
 

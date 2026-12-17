@@ -100,7 +100,7 @@ export function dayLine(f: DayFacts): Seg[] {
   if (f.quiet && f.quiet.days >= 5) return [{ text: f.quiet.client, href: f.quiet.href }, ` hasn't heard from us in ${count(f.quiet.days, "day")}. Today's the day.`];
 
   if (f.suggestion)
-    return [{ text: f.suggestion.mandate, href: f.suggestion.href }, ` has ${count(f.suggestion.count, "person", "people")} you've spoken to before. They're below.`];
+    return [{ text: f.suggestion.mandate, href: f.suggestion.href }, ` has ${count(f.suggestion.count, "person", "people")} the team has spoken to before. They're in Recall, below.`];
 
   if (f.weekday === 1)
     return [f.callsLeft ? `New week, ${count(f.callsLeft, "call")} booked already.` : "New week. A good day to call people you haven't spoken to in a while."];

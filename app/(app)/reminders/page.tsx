@@ -61,7 +61,7 @@ export default function RemindersPage() {
           <h2 className="mb-1 text-[16px] font-semibold">Recall: past candidates who fit new mandates</h2>
           <p className="mb-3 text-muted">
             When a mandate opens or reopens, people we spoke to before are matched on the firm they asked for, practice
-            area, city and PQE as of today. The alert goes to whoever spoke to them.
+            area, city and PQE as of today. The alert goes to whoever spoke to them, with a copy to the mandate&apos;s owner.
           </p>
           <Suspense fallback={<TableSkeleton rows={3} />}>
             <ReengagementList />

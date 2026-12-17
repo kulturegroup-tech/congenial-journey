@@ -286,14 +286,23 @@ async function TodayScreen() {
           )}
         </Tile>
 
-        <Tile tone="sage" title="Suggested for a new mandate" className="lg:col-span-2">
+        <Tile
+          tone="sage"
+          title="Recall"
+          className="lg:col-span-2"
+          action={
+            <Link href="/recall" className="text-[12px] font-medium text-muted hover:text-ink">
+              Everyone who fits
+            </Link>
+          }
+        >
           {first ? (
             <>
               <p className="mb-4 text-[14px] text-ink/70">
                 <Link href={`/mandates/${first[0]}`} className="font-semibold text-ink underline decoration-ink/25 underline-offset-[3px] hover:decoration-ink">
                   {first[1].name}
                 </Link>{" "}
-                {first[1].people.length === 1 ? "has someone you've spoken to before who fits." : `has ${first[1].people.length} people you've spoken to before who fit.`}
+                {first[1].people.length === 1 ? "has someone the team has spoken to before who fits." : `has ${first[1].people.length} people the team has spoken to before who fit.`}
               </p>
               <SuggestionShelf mandateId={first[0]} mandateName={first[1].name} people={first[1].people} />
               {others.length ? (
@@ -312,7 +321,13 @@ async function TodayScreen() {
               ) : null}
             </>
           ) : (
-            <p className="rounded-2xl bg-white/60 px-4 py-4 text-ink/70">When a mandate opens, people you&apos;ve spoken to before who fit it appear here, ready to add.</p>
+            <p className="rounded-2xl bg-white/60 px-4 py-4 text-ink/70">
+              When a mandate opens, people the team has spoken to before who fit it appear here, ready to add.{" "}
+              <Link href="/recall" className="font-medium text-ink underline decoration-ink/25 underline-offset-2 hover:decoration-ink">
+                See everyone who fits an open mandate
+              </Link>
+              .
+            </p>
           )}
         </Tile>
 

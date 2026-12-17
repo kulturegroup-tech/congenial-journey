@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getFirmNames, getPracticeAreas, getTeam } from "@/lib/data/options";
 import { cvNotes, pqeFromMonth, type CvExtract } from "@/lib/cv-extract";
 import { isLinkedinSource } from "@/lib/cv-inbox";
+import { gmailLink } from "@/lib/google/gmail-intake-core";
+import { BRAND_NAME } from "@/lib/brand";
 import { formatDate, formatPqe, formatPqeRange } from "@/lib/format";
 import { aiMarks, findMatches, fitLevel, isStrong, openRolesThatFit } from "@/lib/intake";
 import { CandidateForm, type CandidateValues } from "../candidate-form";
@@ -67,7 +69,7 @@ async function FromInbox({ id }: { id: string }) {
   const [{ data: row }, practices, firms, team] = await Promise.all([
     supabase
       .from("cv_inbox")
-      .select("id, file_path, file_name, status, extracted, candidate_id, updated_at, source, profile_url, pasted_text, pasted_cleared_at")
+      .select("id, file_path, file_name, status, extracted, candidate_id, updated_at, source, profile_url, pasted_text, pasted_cleared_at, uploaded_by, email_from, email_subject, email_thread_id, email_received_at")
       .eq("id", id)
       .maybeSingle(),
     getPracticeAreas(),
@@ -126,6 +128,11 @@ async function FromInbox({ id }: { id: string }) {
   const drafted = marks.drafted.filter((f) => f !== "notes").length;
   const checks = Object.keys(marks.checks).length;
   const preview = <CvPreview path={row.file_path} fileName={row.file_name} pasted={row.source === "linkedin_paste" ? (row.pasted_text ?? "") : undefined} />;
+  // An emailed CV: who sent it, and the email itself, opened live in the Gmail it came to (never kept here).
+  const mailbox = row.email_thread_id && row.uploaded_by
+    ? (await supabase.from("google_connections").select("google_email").eq("member_id", row.uploaded_by).maybeSingle()).data?.google_email
+    : null;
+  const emailLink = gmailLink(mailbox, row.email_thread_id);
 
   return (
     <>
@@ -143,13 +150,27 @@ async function FromInbox({ id }: { id: string }) {
             `${linkedin ? "Their LinkedIn profile" : row.file_name} couldn't be read, so fill in the details from the ${what}.`
           )
         }
+        actions={
+          row.email_from || emailLink ? (
+            <span className="max-w-sm text-right text-[13px] text-muted">
+              Emailed {row.email_received_at ? formatDate(row.email_received_at) : ""}
+              {row.email_from ? ` by ${row.email_from}` : ""}
+              {row.email_subject ? <span className="block truncate">&ldquo;{row.email_subject}&rdquo;</span> : null}
+              {emailLink ? (
+                <a href={emailLink} target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">
+                  Open the email in Gmail
+                </a>
+              ) : null}
+            </span>
+          ) : null
+        }
       />
       <Page>
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]">
           <div className="min-w-0 space-y-5">
             {x ? (
               matches.length ? (
-                <Tile tone={strong ? "clay" : "sand"} title={strong ? "Conflict check: already in Covaro" : "Conflict check: might already be in Covaro"}>
+                <Tile tone={strong ? "clay" : "sand"} title={strong ? `Conflict check: already in ${BRAND_NAME}` : `Conflict check: might already be in ${BRAND_NAME}`}>
                   <p className="mb-2 text-[13px] text-ink/70">
                     {linkedin
                       ? strong
@@ -179,7 +200,7 @@ async function FromInbox({ id }: { id: string }) {
                     <ShieldCheck size={16} strokeWidth={2} aria-hidden />
                     Conflict check: clear.
                   </span>
-                  <span className="text-ink/70">No one in Covaro has this phone, email or LinkedIn, and no close name match.</span>
+                  <span className="text-ink/70">No one in {BRAND_NAME} has this phone, email or LinkedIn, and no close name match.</span>
                 </div>
               )
             ) : null}

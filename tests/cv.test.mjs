@@ -49,5 +49,8 @@ eq(cvNotes(tidyExtract({}, practices, today), "27 Nov 2026"), "", "nothing read,
 const tool = cvTool(practices);
 eq(tool.input_schema.properties.practice_areas.items.enum, practices, "the AI may only pick from the firm's practice list");
 eq(fakeExtract("Asha_Rao_CV_2026.pdf", practices).full_name, "Asha Rao", "test mode takes the name from the file name");
+eq(tidyExtract({ linkedin_profile: true }, practices, today).linkedin_profile, true, "a LinkedIn Save to PDF dropped in with the CVs is spotted…");
+eq(tidyExtract({ linkedin_profile: "yes" }, practices, today).linkedin_profile, false, "…only when the AI says so plainly");
+eq(tool.input_schema.properties.linkedin_profile.type, "boolean", "the AI is asked whether it's LinkedIn's own PDF");
 
 console.log(`${n} CV reader checks passed`);
