@@ -156,6 +156,7 @@ export type ListPick = {
   emails: string[];
   phones: string[];
   pqe_years: number | null;
+  practice_areas: string[];
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,7 +199,23 @@ export async function addPeopleFromList(
   });
   const { data, error } = await supabase.rpc("add_people_from_list", { p_mandate: mandateId, p_people: people });
   if (error) return { error: dbError(error) };
-  const r = (data ?? {}) as { people?: { candidate_id: string; created: boolean }[]; entries?: string[] };
+  const r = (data ?? {}) as { people?: { idx: number; candidate_id: string; created: boolean }[]; entries?: string[] };
+  // The practice their headline named, for anyone with none on file: it's what Recall matches on.
+  const byAreas = new Map<string, string[]>();
+  for (const x of r.people ?? []) {
+    const areas = strings(picks[x.idx]?.practice_areas, 2);
+    if (areas.length) byAreas.set(JSON.stringify(areas), [...(byAreas.get(JSON.stringify(areas)) ?? []), x.candidate_id]);
+  }
+  if (byAreas.size) {
+    const { data: own } = await supabase.from("practice_areas").select("name").eq("active", true);
+    const names = new Set((own ?? []).map((x) => x.name));
+    await Promise.all(
+      [...byAreas].map(([key, ids]) => {
+        const areas = (JSON.parse(key) as string[]).filter((x) => names.has(x));
+        return areas.length ? supabase.from("candidates").update({ practice_areas: areas }).in("id", ids).filter("practice_areas", "eq", "{}") : null;
+      }),
+    );
+  }
   refreshAll();
   return { created: (r.people ?? []).filter((x) => x.created).map((x) => x.candidate_id), entries: r.entries ?? [], count: r.people?.length ?? 0 };
 }

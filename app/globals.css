@@ -368,6 +368,81 @@ dialog.sheet::backdrop {
   }
 }
 
+/* A LinkedIn list being read (components/list-reading.tsx). Every movement marks something that has
+   just happened: a person landing, a line being read, a conflict found. */
+dialog.stage[open] {
+  animation: stage-in 0.45s var(--ease-quick) both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.nib-writing {
+  transform-origin: 15% 85%;
+  animation: nib-writing 0.8s ease-in-out infinite;
+}
+@keyframes nib-writing {
+  30% {
+    transform: rotate(-12deg) translate(-2px, 2px);
+  }
+  70% {
+    transform: rotate(8deg) translate(3px, -1px);
+  }
+}
+/* The new card opens the space it needs, so the ones below slide down instead of jumping. */
+.live-land {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: live-land 0.5s var(--ease-quick) both;
+}
+.live-land > * {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 0.375rem;
+}
+@keyframes live-land {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.live-read {
+  background: linear-gradient(var(--color-accent-soft), var(--color-accent-soft)) no-repeat 0 0 / 100% 100%;
+  animation: live-read 0.4s ease-out both;
+}
+@keyframes live-read {
+  from {
+    background-size: 0% 100%;
+  }
+}
+.live-shake {
+  animation: live-shake 0.5s ease-in-out both;
+}
+@keyframes live-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+.live-ping {
+  animation: live-ping 0.9s ease-out 2;
+}
+@keyframes live-ping {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-danger) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
 /* Top loading bar (components/nav-progress.tsx). */
 .nav-progress {
   position: fixed;
@@ -453,6 +528,7 @@ dialog.sheet::backdrop {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
   .confetti {

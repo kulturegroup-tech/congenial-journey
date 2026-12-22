@@ -88,6 +88,9 @@ phone and email, or under a maiden name, has two records, and a share from one d
 | A person in a pasted list is the same as a candidate on file when the LinkedIn address, an email or a phone matches; the same name only is a "maybe", and only when the one on file has no LinkedIn address (a different address is a different person) | Ours |
 | A headline never creates a firm: someone added from a list is put at a firm only if it's already on file | Ours |
 | PQE from a list only when they state it themselves ("5 years PQE") | Ours |
+| New people and free ones already here start ticked. Someone the client would refuse, who works at the client, or who shares a name with a person on file waits for a person to decide; someone already on the mandate, or who asked us to delete their data, can't be ticked | Ours, 22 Dec (`standing()`; a shared name used to start ticked as someone new) |
+| A practice area from a list only when their headline or comment names it, from the firm's own list; saved only for someone with none on file, never over one | Ours, 22 Dec (Recall matches on it) |
+| A list stopped part-way, or whose connection drops, keeps only the people already checked against the database | Ours, 22 Dec |
 | Undo of a list add, within 15 minutes and only by whoever made it, also removes the candidates it created if nothing else has happened to them | Ours (like undoing any add) |
 | A LinkedIn Save to PDF dropped in with the CVs, or emailed in, is spotted and treated as a profile: never filed or shared as a CV | Ours, from the rule above |
 | CVs from a Gmail label: only the person whose mailbox it is turns it on, and only for a label they made (never the whole Inbox). PDF and Word attachments come in, one Intake item each; the sender, subject and date are kept; the email's text is never fetched | Firms' ask, 5 Dec (part 2) |
@@ -101,6 +104,7 @@ phone and email, or under a maiden name, has two records, and a share from one d
 | Personal data goes to the AI service only once the firm's admin has switched AI reading on, and only for reading (CVs, profiles, pasted lists) | Guardrail (CLAUDE.md) |
 | Every call is written down with the tokens it used and what that cost at the published price; nothing from the CV or page is kept with it | Ours (cost review, 6 Dec) |
 | An admin can set a monthly limit in dollars; once this month's cost reaches it, AI reading pauses until the 1st | Ours |
+| What the screen shows of the AI at work is what has really happened: no fake steps, delays or counts, and it never makes anyone wait longer | Priyanshi, 22 Dec (asked for showmanship, then said build it to the "real, not theatre" mockups) |
 | A long LinkedIn list is read in parts of about 30 people, so each request stays under the price list's 100,000-token band | Ours |
 
 ## Open questions

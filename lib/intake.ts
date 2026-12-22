@@ -52,7 +52,7 @@ export type Fit = {
  * Recall, turned around: the open mandates this person fits, from what was read (nobody is saved yet).
  * The database's own re-engagement rules. Nothing to go on, or a database without them yet: nothing.
  */
-export async function openRolesThatFit(supabase: Db, x: Partial<CvExtract>, limit = 6): Promise<Fit[]> {
+export async function openRolesThatFit(supabase: Db, x: Partial<CvExtract>, limit = 6, candidateId?: string | null): Promise<Fit[]> {
   if (!x.practice_areas?.length) return [];
   const firm = x.current_firm ? (await supabase.rpc("resolve_firm", { p_name: x.current_firm, p_create: false })).data : null;
   const { data, error } = await supabase.rpc("mandates_that_fit", {
@@ -60,6 +60,7 @@ export async function openRolesThatFit(supabase: Db, x: Partial<CvExtract>, limi
     p_practice_start: x.qualified_on ? `${x.qualified_on}-01` : null,
     p_city: x.current_city ?? null,
     p_current_firm_id: firm ?? null,
+    p_candidate: candidateId ?? null,
     p_limit: limit,
   });
   return error ? [] : (data ?? []);

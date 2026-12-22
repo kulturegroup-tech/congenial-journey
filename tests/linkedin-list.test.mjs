@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import * as list from "../lib/linkedin-list.ts";
 import { profileUrl } from "../lib/linkedin.ts";
+import * as live from "../lib/list-live.ts";
 
 let n = 0;
 const eq = (a, b, msg) => (assert.deepEqual(a, b, msg), n++);
@@ -159,5 +160,58 @@ yes(/Commented on a LinkedIn post \(17 Dec 2026\): “Interested”/.test(list.l
 yes(/Headline then: Associate at X/.test(list.listNote({ comment: null, headline: "Associate at X" }, "search_results", "17 Dec 2026")), "…and their headline at the time");
 yes(/never|Never/.test(list.LIST_SYSTEM) && /record age, gender, religion, caste/.test(list.LIST_SYSTEM), "the AI is told never to record anything sensitive");
 eq(list.listTool().input_schema.properties.people.items.required, ["name"], "the tool asks for people with names");
+
+// --- One person at a time, and practice areas from the firm's own list ----------------------------------
+const one = list.personReader(part, ["Banking & Finance", "Disputes"]);
+eq(one({ name: "Asha Testcase", profile: "P2", practice_areas: ["banking & finance", "Space Law"] }).practice_areas, ["Banking & Finance"], "a practice area is the firm's own, spelled its way; others are dropped");
+eq(one({ name: "Asha Testcase", profile: "P2" }), null, "the same person twice is read once");
+eq(one({ name: "Someone Invented" }), null, "someone who isn't on the page isn't read");
+eq(one({ name: "Chitra Dummy" }).slug, "chitra-dummy", "the next person still finds their link");
+yes(JSON.stringify(list.listTool(["Disputes"])).includes('"enum":["Disputes"]') && !JSON.stringify(list.listTool()).includes("practice_areas"), "the AI may only pick from the firm's list, and isn't asked without one");
+
+// --- What was pasted, beside the people ------------------------------------------------------------------
+const pasted = list.pastedEntries(a);
+eq(pasted.map((e) => [e.name, e.author]), [["Kopal Recruits", true], ["Asha Testcase", false], ["Bharat Sample", false], ["Kopal Recruits", true], ["Chitra Dummy", false]], "one entry per comment, the author's marked; someone @mentioned isn't one");
+eq([pasted[1].headline, pasted[2].text], ["Associate at Example Law LLP | Banking & Finance", "Interested. 5 years PQE in banking. cc Rahul Mentioned"], "each with their headline and words");
+const long = list.pastedEntries(many);
+eq([long.length, long[29].part, long[30].part, long[69].part], [70, 0, 1, 2], "each in the part it's read in, the same parts as the reader's");
+eq(list.pastedEntries(list.annotate(null, "Asha Testcase\nAssociate\n\nBharat Sample\nInterested")).map((e) => e.text), ["Asha Testcase Associate", "Bharat Sample Interested"], "a paste without links is shown as its blocks of text");
+
+// --- Where someone stands ---------------------------------------------------------------------------------
+const match = (over) => ({ candidate_id: "c", full_name: "Asha Testcase", matched_on: "linkedin", on_mandate: false, blocked: false, deletion_requested: false, ...over });
+const at = (matches, at_client = false) => list.standing({ matches, at_client });
+eq([at([]), at([match()]), at([match({ blocked: true })]), at([], true), at([match({ on_mandate: true, blocked: true })]), at([match({ matched_on: "name" })]), at([match({ deletion_requested: true })])],
+  ["new", "known", "conflict", "client", "on", "maybe", "gone"], "new, known, conflict, at the client, on it already, maybe, asked to be deleted");
+eq(["new", "known", "conflict", "client", "on", "maybe", "gone"].filter(list.startsTicked), ["new", "known"], "only new people and free ones already here start ticked: a shared name waits for a person");
+
+// --- The reading, as the page sees it ----------------------------------------------------------------------
+const who = (name) => list.listFromLinks(a).find((p) => p.name === name);
+const say = (s, ...events) => events.reduce(live.onEvent, s);
+let s1 = say(live.begin("other"), { t: "start", how: "ai" }, { t: "kind", kind: "post_comments" }, { t: "person", n: 0, part: 0, person: who("Asha Testcase") });
+eq([s1.phase, s1.kind, s1.people[0].checked], ["reading", "post_comments", false], "someone lands before they're checked");
+let p1 = live.progress(pasted, s1);
+eq([p1.read, p1.current, p1.tags], [2, 1, ["author", "pulled", null, null, null]], "the reading has got to Asha's comment; nothing after it is claimed as read");
+s1 = say(s1, { t: "checked", rows: [{ n: 0, matches: [match({ blocked: true })], at_client: false }] }, { t: "fits", n: 0, fits: [{ mandate_id: "m", label: "JSA, TMT", sure: true }] }, { t: "person", n: 1, part: 0, person: who("Bharat Sample") });
+eq([list.standing(s1.people[0]), s1.people[0].fits.length, s1.people[1].checked], ["conflict", 1, false], "the check fills in on the right person");
+
+const cutShort = live.endEarly(s1, "Stopped early.");
+eq([cutShort.phase, cutShort.result.people.map((p) => p.name), cutShort.result.note], ["done", ["Asha Testcase"], "Stopped early."], "stopped part-way: whoever was checked can still be added, the rest are left out");
+eq(live.progress(pasted, cutShort).tags, ["author", "pulled", null, null, null], "…and comments never reached aren't called skipped");
+eq(live.endEarly(say(live.begin("other"), { t: "start", how: "ai" }), "Dropped.").phase, "failed", "stopped before anyone was checked: it says so");
+
+const entry = (name, extra = {}) => ({ ...who(name), matches: [], at_client: false, fits: [], ...extra });
+const done = say(s1, { t: "part", part: 0 }, { t: "done", ns: [1, 0, 2], result: { kind: "post_comments", how: "ai", note: null, people: [entry("Bharat Sample"), entry("Asha Testcase", { at_client: true }), entry("Chitra Dummy")] } });
+eq(done.people.map((p) => [p.n, p.person.name]), [[0, "Asha Testcase"], [1, "Bharat Sample"], [2, "Chitra Dummy"]], "the finished list keeps people where they landed");
+eq([list.standing(done.people[0]), [...live.resultIndex(done)]], ["client", [[0, 1], [1, 0], [2, 2]]], "…with its own answer about each, and the tick that goes with them");
+p1 = live.progress(pasted, done);
+eq([p1.read, p1.current, p1.tags], [5, -1, ["author", "pulled", "pulled", "author", "pulled"]], "at the end every comment is accounted for");
+eq(live.endEarly(done, "Dropped."), done, "a finished list isn't undone by the connection closing");
+eq(say(live.begin("other"), { t: "error", error: "Couldn't find anyone." }).error, "Couldn't find anyone.", "an error is shown as it came");
+
+// Three parts read at once: the page follows the first unfinished one, and marks the others as they come.
+const person = (i) => ({ ...who("Asha Testcase"), name: long[i].name, slug: long[i].slug });
+const many1 = say(live.begin("post_comments"), { t: "person", n: 0, part: 1, person: person(32) }, { t: "person", n: 1, part: 0, person: person(4) });
+eq([live.progress(long, many1).current, live.progress(long, many1).read, live.progress(long, many1).tags[32]], [4, 8, "pulled"], "it follows the first part; five read there, three in the next");
+eq(live.progress(long, say(many1, { t: "part", part: 0 })).current, 32, "then moves to the next part, where that one has got to");
 
 console.log(`linkedin lists: ${n} checks passed`);

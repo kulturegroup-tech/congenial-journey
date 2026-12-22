@@ -1,19 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { cvReaderFake, cvReaderKeySet } from "@/lib/ai/cv-reader";
-import { readList } from "@/lib/ai/list-reader";
 import { aiLimitProblem, recordAiCalls } from "@/lib/ai/usage";
-import { listFromLinks, MAX_LIST_CHARS, MAX_LIST_PEOPLE, profileUrl, type Annotated, type ListEntry, type ListKind, type ListPerson, type ListReply, type Ref } from "@/lib/linkedin-list";
+import { getPracticeAreas } from "@/lib/data/options";
+import { listChecker } from "@/lib/list-check";
+import { readAsItComes } from "@/lib/list-read";
+import { MAX_LIST_CHARS, profileUrl, type Annotated, type ListEvent, type Ref } from "@/lib/linkedin-list";
 
 // Reads a LinkedIn list someone pasted (a post's comments, a search page) and says who in it is already
-// here. Nothing is stored: the text arrives, the people are read out (with the AI when the firm has
-// switched it on, else from the links alone) and checked against the database, and the answer goes
-// back to the page, where the person picks who to add. A route, so a long list can take a minute.
+// here, while it reads: each person is sent to the page the moment the AI has written them, then what
+// the conflict check says about them, then the whole list (ListEvent, one JSON object to a line).
+// Nothing is stored: the person picks who to add. A route, so a long list can take a minute.
 export const maxDuration = 120;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const no = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-export async function POST(request: NextRequest): Promise<NextResponse<ListReply>> {
+export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { text?: unknown; refs?: unknown; cut?: unknown; mandateId?: unknown } | null;
   const text = typeof body?.text === "string" ? body.text.slice(0, MAX_LIST_CHARS) : "";
   const mandateId = typeof body?.mandateId === "string" && UUID.test(body.mandateId) ? body.mandateId : null;
@@ -28,76 +31,63 @@ export async function POST(request: NextRequest): Promise<NextResponse<ListReply
       return { ref, url, slug: url.split("/in/")[1], label: typeof x.label === "string" ? x.label.slice(0, 120) : null };
     })
     .filter((r): r is Ref => !!r);
-  if (text.trim().length < 20) return NextResponse.json({ error: "There's nothing to read in what was pasted." }, { status: 400 });
+  if (text.trim().length < 20) return no("There's nothing to read in what was pasted.", 400);
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) return NextResponse.json({ error: "You're signed out. Sign in again." }, { status: 401 });
+  if (!claims?.claims?.sub) return no("You're signed out. Sign in again.", 401);
 
   const a: Annotated = { text, refs, cut: body?.cut === true };
-  const { data: settings } = await supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle();
+  const [{ data: settings }, { data: mandate }, practices] = await Promise.all([
+    supabase.from("settings").select("ai_cv_reading").eq("id", true).maybeSingle(),
+    mandateId ? supabase.from("mandates").select("id, client_id").eq("id", mandateId).maybeSingle() : Promise.resolve({ data: null }),
+    getPracticeAreas(),
+  ]);
+  if (mandateId && !mandate) return no("That mandate is no longer here. Reload the page.", 404);
   const aiOn = !!settings?.ai_cv_reading && cvReaderKeySet() && !cvReaderFake();
   const limit = aiOn ? await aiLimitProblem(supabase) : null;
 
-  let people: ListPerson[];
-  let kind: ListKind = "other";
-  let how: "ai" | "links" = "links";
-  const notes: string[] = [];
-  if (aiOn && !limit) {
-    const r = await readList(a);
-    await recordAiCalls(supabase, "linkedin_list", r.calls);
-    people = r.people;
-    kind = r.kind;
-    how = r.partsByLinks === 0 ? "ai" : "links";
-    if (r.partsByLinks) notes.push(`${r.error ?? "The AI couldn't read all of it."} Part of the list was read from its links only: names, no headlines.`);
-  } else {
-    people = listFromLinks(a);
-    kind = /\b(comment|commented|replied)\b|\b\d+[hdw]\b/i.test(text) ? "post_comments" : "other";
-    if (limit) notes.push(limit);
-    else if (!aiOn) notes.push("Read from the links only (AI reading is off): names and headlines, no comments.");
-  }
-  if (a.cut) notes.push("The paste was very long, so only its first part was read. Paste the rest separately.");
-  people = people.slice(0, MAX_LIST_PEOPLE);
-
-  if (!people.length)
-    return NextResponse.json(
-      {
-        error: refs.length
-          ? "Couldn't find anyone in what was pasted. Copy the comments (or the results) themselves, not the whole page, and paste again."
-          : "No LinkedIn profile links came with what was pasted. Copy straight from the LinkedIn website in Chrome or Edge (the links come along), then paste here.",
-      },
-      { status: 422 },
-    );
-
-  // Conflict check for the whole list at once, in the database (people_already_here).
-  const { data: rows, error } = await supabase.rpc("people_already_here", {
-    p_people: people.map((p) => ({ name: p.name, slug: p.slug, firm: p.firm, emails: p.emails, phones: p.phones })),
-    p_mandate: mandateId ?? undefined,
+  // The page went away or pressed Stop: Claude is stopped too, and what it had written is still counted.
+  const gone = new AbortController();
+  request.signal.addEventListener("abort", () => gone.abort());
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (e: ListEvent) => {
+        if (gone.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
+        } catch {
+          gone.abort();
+        }
+      };
+      try {
+        await readAsItComes(a, {
+          ai: aiOn && !limit,
+          whyNot: limit ?? "Read from the links only (AI reading is off): names and headlines, no comments.",
+          practices: practices.map((p) => p.name),
+          signal: gone.signal,
+          checker: listChecker(supabase, mandate ? { id: mandate.id, clientId: mandate.client_id } : null),
+          record: (calls) => recordAiCalls(supabase, "linkedin_list", calls),
+          send,
+        });
+      } catch {
+        console.error("Reading a LinkedIn list stopped");
+        send({ t: "error", error: "Something went wrong while reading the list. Paste it again." });
+      }
+      try {
+        controller.close();
+      } catch {
+        // Already closed by the page.
+      }
+    },
+    cancel() {
+      gone.abort();
+    },
   });
-  if (error) return NextResponse.json({ error: "Read the list, but couldn't check it against your candidates. Try again." }, { status: 500 });
-  const byIdx = new Map<number, typeof rows>();
-  for (const r of rows ?? []) byIdx.set(r.idx, [...(byIdx.get(r.idx) ?? []), r]);
-  const entries: ListEntry[] = people.map((p, i) => {
-    const mine = byIdx.get(i) ?? [];
-    return {
-      ...p,
-      at_client: mine.some((r) => r.works_at_client),
-      matches: mine
-        .filter((r) => r.candidate_id)
-        .map((r) => ({
-          candidate_id: r.candidate_id!,
-          full_name: r.full_name ?? "",
-          current_firm: r.current_firm,
-          pqe_today: r.pqe_today,
-          owner_id: r.owner_id,
-          last_called_at: r.last_called_at,
-          has_linkedin: !!r.has_linkedin,
-          matched_on: r.matched_on ?? "name",
-          on_mandate: !!r.on_mandate,
-          blocked: !!r.blocked,
-          deletion_requested: !!r.deletion_requested,
-        })),
-    };
+  // no-transform and x-accel-buffering: nothing between here and the page may hold lines back to
+  // compress or batch them, or people would land in clumps.
+  return new Response(stream, {
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" },
   });
-  return NextResponse.json({ people: entries, kind, how, note: notes.join(" ") || null });
 }

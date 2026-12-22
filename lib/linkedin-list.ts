@@ -25,6 +25,8 @@ export type ListPerson = {
   emails: string[];
   phones: string[];
   pqe_years: number | null;
+  /** From the firm's own list, only when their headline or comment names the practice. */
+  practice_areas: string[];
 };
 
 /** Someone in a pasted list who may already be here (people_already_here). */
@@ -39,14 +41,36 @@ export type ListMatch = {
   matched_on: string;
   on_mandate: boolean;
   blocked: boolean;
+  /** Why the client would refuse their CV, in the database's words ("Applied via job portal on 12 Sep 2026"). */
+  blocked_why: string | null;
   deletion_requested: boolean;
 };
-export type ListEntry = ListPerson & { matches: ListMatch[]; at_client: boolean };
-export type ListReply = { people: ListEntry[]; kind: ListKind; how: "ai" | "links"; note: string | null } | { error: string };
+/** An open mandate they fit (mandates_that_fit). sure: practice and PQE both fit; else their PQE isn't known. */
+export type ListFit = { mandate_id: string; label: string; sure: boolean };
+export type ListEntry = ListPerson & { matches: ListMatch[]; at_client: boolean; fits: ListFit[] };
+export type ListResult = { people: ListEntry[]; kind: ListKind; how: "ai" | "links"; note: string | null };
+
+/**
+ * What /api/linkedin/list sends, one JSON object to a line, while the list is being read: each person
+ * as the AI writes them, then what the check against the database said, then the whole list (checked
+ * again, people found twice put together), which replaces everything sent before it.
+ */
+export type ListEvent =
+  | { t: "start"; how: "ai" | "links" }
+  | { t: "kind"; kind: ListKind }
+  | { t: "person"; n: number; part: number; person: ListPerson }
+  | { t: "checked"; rows: { n: number; matches: ListMatch[]; at_client: boolean }[] }
+  | { t: "fits"; n: number; fits: ListFit[] }
+  | { t: "part"; part: number }
+  /** ns: the `n` each person of the result landed as. */
+  | { t: "done"; result: ListResult; ns: number[] }
+  | { t: "error"; error: string };
 
 /** Long pastes are read in parts; past this much text the rest is left out (and the person told). */
 export const MAX_LIST_CHARS = 150_000;
 export const MAX_LIST_PEOPLE = 300;
+/** People to a part: small prompts are quick, and stay in the cheap price band. */
+export const PEOPLE_PER_PART = 30;
 
 /** Every kind of member-profile address becomes https://www.linkedin.com/in/<name>, or null. (As lib/linkedin.ts.) */
 export function profileUrl(raw: string | null | undefined): string | null {
@@ -300,13 +324,9 @@ function authorTags(lines: string[]): Set<string> {
   return out;
 }
 
-/**
- * Splits a long paste into parts of about `per` people each, always at the line where someone new
- * starts, so no one is cut in half. Each part keeps the tags that appear in it.
- */
-export function splitList(a: Annotated, per = 30, maxChars = 40_000): Annotated[] {
-  const lines = a.text.split("\n");
-  const startsAt = new Map(entries(lines, a.refs).map((e) => [e.start, e.ref.ref]));
+/** Where a long paste is cut into parts: line numbers, always where someone new starts. */
+function partBounds(lines: string[], refs: Ref[], per: number, maxChars: number): number[] {
+  const startsAt = new Map(entries(lines, refs).map((e) => [e.start, e.ref.ref]));
   const cutsAt: number[] = [];
   const people = new Set<string>();
   let chars = 0;
@@ -322,7 +342,16 @@ export function splitList(a: Annotated, per = 30, maxChars = 40_000): Annotated[
     if (tag !== undefined) people.add(tag);
     chars += lines[i].length + 1;
   }
-  const bounds = [0, ...cutsAt, lines.length];
+  return [0, ...cutsAt, lines.length];
+}
+
+/**
+ * Splits a long paste into parts of about `per` people each, always at the line where someone new
+ * starts, so no one is cut in half. Each part keeps the tags that appear in it.
+ */
+export function splitList(a: Annotated, per = PEOPLE_PER_PART, maxChars = 40_000): Annotated[] {
+  const lines = a.text.split("\n");
+  const bounds = partBounds(lines, a.refs, per, maxChars);
   const parts: Annotated[] = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     const text = lines.slice(bounds[i], bounds[i + 1]).join("\n").trim();
@@ -364,6 +393,50 @@ export function splitHeadline(h: string | null | undefined): { designation: stri
   return /^ex[- ]/i.test(firm) ? { designation: m[1].trim(), firm: null } : { designation: m[1].trim(), firm };
 }
 
+/** One entry's lines, without tags → the headline under the name, and what they wrote after "2h". */
+function readBlock(block: string[], name: string | null): { headline: string | null; comment: string | null } {
+  const all = block.map((l) => l.replace(/\[P\d+\]\s*/g, "").trim()).filter(Boolean);
+  const rest = all
+    .slice(1)
+    .map((l) => l.replace(/^[•·]\s*(1st|2nd|3rd\+?)\s*/i, "").trim())
+    .filter((l) => l && !DEGREE.test(l) && cleanName(l) !== name);
+  const headline = rest.find((l) => !WHEN.test(l)) ?? null;
+  const whenAt = rest.findIndex((l) => WHEN.test(l));
+  const comment = whenAt >= 0 ? rest.slice(whenAt + 1).join(" ").slice(0, 300).trim() || null : null;
+  return { headline: headline ? headline.slice(0, 200) : null, comment };
+}
+
+/** One comment (or search result) of a paste, for showing beside the people read out of it. */
+export type PastedEntry = { slug: string | null; name: string; headline: string | null; text: string | null; author: boolean; part: number };
+
+/**
+ * The paste as the entries a person would see on the page, each with the part it's read in (the same
+ * parts as splitList). A paste that came without links has no entries, only blocks of text.
+ */
+export function pastedEntries(a: Annotated, per = PEOPLE_PER_PART, maxChars = 40_000): PastedEntry[] {
+  const lines = a.text.split("\n");
+  const bounds = partBounds(lines, a.refs, per, maxChars);
+  const partOf = (line: number) => Math.max(0, bounds.findIndex((b, i) => i > 0 && line < b) - 1);
+  const authors = authorTags(lines);
+  const found = entries(lines, a.refs);
+  if (!found.length)
+    return a.text
+      .split(/\n\s*\n/)
+      .map((b) => b.replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .slice(0, MAX_LIST_PEOPLE)
+      .map((b) => ({ slug: null, name: "", headline: null, text: b.slice(0, 300), author: false, part: 0 }));
+  return found.map((e) => {
+    const block = lines.slice(e.start, e.end);
+    const name = e.ref.label ?? cleanName(block[0]);
+    const { headline, comment } = readBlock(block, name);
+    return { slug: e.ref.slug, name, headline, text: comment, author: authors.has(e.ref.ref), part: partOf(e.start) };
+  });
+}
+
+/** Comments, by the look of the text ("2h", "commented"), until the AI has said what the page is. */
+export const guessKind = (text: string): ListKind => (/\b(comment|commented|replied)\b|\b\d+[hdw]\b/i.test(text) ? "post_comments" : "other");
+
 /**
  * Without the AI: one person per profile link, named from the link, with the headline that follows
  * the name and any email or phone they wrote. Rougher than the AI's list, never made up.
@@ -377,21 +450,14 @@ export function listFromLinks(a: Annotated): ListPerson[] {
   starts.forEach(({ ref, line, end }) => {
     if (!ref.label || authors.has(ref.ref)) return;
     const block = lines.slice(line, end);
-    const all = block.map((l) => l.replace(/\[P\d+\]\s*/g, "").trim()).filter(Boolean);
-    const rest = all
-      .slice(1)
-      .map((l) => l.replace(/^[•·]\s*(1st|2nd|3rd\+?)\s*/i, "").trim())
-      .filter((l) => l && !DEGREE.test(l) && cleanName(l) !== ref.label);
-    const headline = rest.find((l) => !WHEN.test(l)) ?? null;
-    const whenAt = rest.findIndex((l) => WHEN.test(l));
-    const comment = whenAt >= 0 ? rest.slice(whenAt + 1).join(" ").slice(0, 300).trim() || null : null;
+    const { headline, comment } = readBlock(block, ref.label);
     const blockText = block.join("\n");
     const { designation, firm } = splitHeadline(headline);
     people.push({
       name: ref.label,
       url: ref.url,
       slug: ref.slug,
-      headline: headline ? headline.slice(0, 200) : null,
+      headline,
       designation,
       firm,
       city: null,
@@ -399,6 +465,7 @@ export function listFromLinks(a: Annotated): ListPerson[] {
       emails: findEmails(blockText),
       phones: findPhones(blockText),
       pqe_years: null,
+      practice_areas: [],
     });
   });
   return people.slice(0, MAX_LIST_PEOPLE);
@@ -421,9 +488,10 @@ Rules:
 - comment: what they wrote, under 300 characters, as written. Leave it out for search results.
 - emails and phones: only ones written in their own comment.
 - pqe_years: only if they state their experience in years ("5 years PQE", "3 yrs exp"), as a number.
+- practice_areas: at most 2 from the given list, only when their headline or comment names the practice ("Associate, Banking & Finance"). Never guess one from their firm.
 - Never record age, gender, religion, caste, marital status, family or health, even if written.`;
 
-export function listTool() {
+export function listTool(practices: string[] = []) {
   const text = (description: string) => ({ type: "string", description });
   return {
     name: LIST_TOOL_NAME,
@@ -447,6 +515,7 @@ export function listTool() {
               emails: { type: "array", items: { type: "string" } },
               phones: { type: "array", items: { type: "string" } },
               pqe_years: { type: "number", description: "Years of experience they state" },
+              ...(practices.length ? { practice_areas: { type: "array", items: { type: "string", enum: practices }, description: "At most 2, only if named" } } : {}),
             },
             required: ["name"],
           },
@@ -465,25 +534,27 @@ const str = (v: unknown, max: number): string | null => {
 const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ");
 
 /**
- * The AI's list for one part of a paste → people we can trust the shape of. A person whose name isn't
- * in the text is dropped; a tag that isn't in this part is ignored; an email or phone that isn't
- * written in the text is dropped. Nothing the AI adds survives unless the page said it.
+ * Checks what the AI says about one part of a paste against the part itself, one person at a time, so
+ * each can be shown while the rest are still being written. A person whose name isn't in the text is
+ * dropped; a tag that isn't in this part is ignored; an email or phone that isn't written in the text
+ * is dropped, and a practice area that isn't the firm's own. Nothing the AI adds survives unless the
+ * page said it.
  */
-export function tidyPeople(raw: unknown, part: Annotated): { kind: ListKind; people: ListPerson[] } {
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const kind: ListKind = r.kind === "post_comments" || r.kind === "search_results" ? r.kind : "other";
+export function personReader(part: Annotated, practices: string[] = []) {
   const hay = fold(part.text);
   const digits = part.text.replace(/\D/g, "");
   const byRef = new Map(part.refs.map((x) => [x.ref, x]));
   const byLabel = new Map<string, Ref[]>();
   for (const x of part.refs) if (x.label) byLabel.set(fold(x.label), [...(byLabel.get(fold(x.label)) ?? []), x]);
+  const known = new Map(practices.map((p) => [p.toLowerCase(), p]));
   const taken = new Set<string>();
-  const people: ListPerson[] = [];
-  for (const item of Array.isArray(r.people) ? r.people.slice(0, MAX_LIST_PEOPLE) : []) {
+  const names = new Set<string>();
+  return (item: unknown): ListPerson | null => {
+    if (names.size >= MAX_LIST_PEOPLE) return null;
     const p = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
     const name = cleanName(str(p.name, 120));
-    if (name.length < 2 || !hay.includes(fold(name))) continue;
-    if (people.some((x) => fold(x.name) === fold(name))) continue;
+    if (name.length < 2 || !hay.includes(fold(name)) || names.has(fold(name))) return null;
+    names.add(fold(name));
     const tag = str(p.profile, 12)?.replace(/[[\]\s]/g, "").toUpperCase() ?? null;
     let ref = tag && /^P\d+$/.test(tag) ? (byRef.get(tag) ?? null) : null;
     // A tag already given to someone else, or on a link with another name: find theirs by name instead.
@@ -507,7 +578,8 @@ export function tidyPeople(raw: unknown, part: Annotated): { kind: ListKind; peo
       .slice(0, 3);
     const pqe = typeof p.pqe_years === "number" && Number.isFinite(p.pqe_years) && p.pqe_years >= 0 && p.pqe_years <= 50 ? Math.round(p.pqe_years * 10) / 10 : null;
     const firm = str(p.firm, 120);
-    people.push({
+    const areas = (Array.isArray(p.practice_areas) ? p.practice_areas : []).map((x) => known.get((str(x, 120) ?? "").toLowerCase())).filter((x): x is string => !!x);
+    return {
       name,
       url: ref?.url ?? null,
       slug: ref?.slug ?? null,
@@ -515,20 +587,34 @@ export function tidyPeople(raw: unknown, part: Annotated): { kind: ListKind; peo
       designation: str(p.designation, 120),
       firm: firm && !/^ex[- ]/i.test(firm) ? firm : null,
       city: str(p.city, 60),
-      comment: kind === "search_results" ? null : str(p.comment, 300),
+      comment: str(p.comment, 300),
       emails: [...new Set(emails)],
       phones,
       pqe_years: pqe,
-    });
-  }
-  return { kind, people };
+      practice_areas: [...new Set(areas)].slice(0, 2),
+    };
+  };
 }
+
+export const kindOf = (v: unknown): ListKind => (v === "post_comments" || v === "search_results" ? v : "other");
+
+/** The AI's whole list for one part of a paste → people we can trust the shape of (personReader). */
+export function tidyPeople(raw: unknown, part: Annotated, practices: string[] = []): { kind: ListKind; people: ListPerson[] } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const kind = kindOf(r.kind);
+  const read = personReader(part, practices);
+  const people = (Array.isArray(r.people) ? r.people : []).map(read).filter((p): p is ListPerson => !!p);
+  return { kind, people: kind === "search_results" ? people.map((p) => ({ ...p, comment: null })) : people };
+}
+
+/** The same person, wherever in the list they appear: their LinkedIn, or their name when it has none. */
+export const personKey = (p: Pick<ListPerson, "slug" | "name">) => p.slug ?? `name:${fold(p.name)}`;
 
 /** The parts' lists as one: someone found in two parts (a long thread) appears once. */
 export function mergePeople(parts: ListPerson[][]): ListPerson[] {
   const out: ListPerson[] = [];
   for (const p of parts.flat()) {
-    const twin = out.find((o) => (p.slug && o.slug === p.slug) || (!p.slug && !o.slug && fold(o.name) === fold(p.name)));
+    const twin = out.find((o) => personKey(o) === personKey(p));
     if (!twin) {
       out.push(p);
       continue;
@@ -538,6 +624,7 @@ export function mergePeople(parts: ListPerson[][]): ListPerson[] {
     twin.firm ??= p.firm;
     twin.city ??= p.city;
     twin.pqe_years ??= p.pqe_years;
+    if (!twin.practice_areas.length) twin.practice_areas = p.practice_areas;
     if (p.comment && p.comment !== twin.comment) twin.comment = [twin.comment, p.comment].filter(Boolean).join(" / ").slice(0, 300);
     twin.emails = [...new Set([...twin.emails, ...p.emails])].slice(0, 4);
     twin.phones = [...new Set([...twin.phones, ...p.phones])].slice(0, 3);
@@ -559,3 +646,27 @@ export function listNote(p: Pick<ListPerson, "comment" | "headline">, kind: List
 
 /** "41 people", "1 person". */
 export const peopleCount = (n: number) => (n === 1 ? "1 person" : `${n} people`);
+
+/**
+ * Where someone in a list stands, for the colour of their card, the counts and who starts ticked:
+ *   new       nobody here is them
+ *   known     already here, free to go on the mandate
+ *   conflict  already here, and the client would refuse their CV
+ *   client    works at the client now
+ *   on        already on this mandate
+ *   maybe     someone here has the same name and no LinkedIn: a person has to say
+ *   gone      asked us to delete their data
+ */
+export type Standing = "new" | "known" | "conflict" | "client" | "on" | "maybe" | "gone";
+export const sureMatch = (e: Pick<ListEntry, "matches">) => e.matches.find((m) => m.matched_on !== "name") ?? null;
+export function standing(e: Pick<ListEntry, "matches" | "at_client">): Standing {
+  const sure = sureMatch(e);
+  if (sure?.deletion_requested) return "gone";
+  if (sure?.on_mandate) return "on";
+  if (sure?.blocked) return "conflict";
+  if (e.at_client) return "client";
+  if (sure) return "known";
+  return e.matches.length ? "maybe" : "new";
+}
+/** New people and free ones already here start ticked; everyone else waits for a person to say so. */
+export const startsTicked = (s: Standing) => s === "new" || s === "known";
