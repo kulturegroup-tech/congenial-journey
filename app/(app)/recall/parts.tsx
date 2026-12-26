@@ -65,7 +65,7 @@ export function RecallPerson({ p }: { p: RecallPersonData }) {
     });
 
   return (
-    <PersonRow as="li" person={{ id: p.id, name: p.name, phone: p.phone }} className="rounded-3xl bg-surface p-4 ring-1 ring-line">
+    <PersonRow as="li" person={{ id: p.id, name: p.name, phone: p.phone }} className="rounded-3xl bg-surface p-4 ring-1 ring-line shadow-card dark:shadow-none">
       <div className="flex items-start gap-3.5">
         <Avatar name={p.name} size={40} />
         <div className="min-w-0 flex-1">

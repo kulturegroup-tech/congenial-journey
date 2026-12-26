@@ -65,7 +65,7 @@ async function CallScreen({ params, searchParams }: { params: Params; searchPara
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
           {/* What was said before, beside the form: earlier calls first, then the notes on their profile. */}
           <aside className="max-h-96 space-y-4 overflow-y-auto overscroll-contain rounded-3xl xl:sticky xl:top-28 xl:order-2 xl:max-h-[calc(100vh-8.5rem)]">
-            <section className="rounded-3xl bg-surface px-5 py-4 ring-1 ring-line">
+            <section className="rounded-3xl bg-surface px-5 py-4 ring-1 ring-line shadow-card dark:shadow-none">
               <h2 className="text-[16px] font-semibold">Earlier calls{calls?.length ? ` (${calls.length})` : ""}</h2>
               {calls?.length ? (
                 <div className="divide-y divide-line">

@@ -69,7 +69,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   // A tinted card (bg-…) drops the white fill and hairline so the classes never fight.
   const tinted = /(^|\s)bg-/.test(className);
-  return <div className={cx("rounded-3xl", tinted ? "" : "bg-surface ring-1 ring-line", className)}>{children}</div>;
+  return <div className={cx("rounded-3xl", tinted ? "" : "bg-surface ring-1 ring-line shadow-card dark:shadow-none", className)}>{children}</div>;
 }
 
 /** Tonal block: the colour says what kind of work is inside. */

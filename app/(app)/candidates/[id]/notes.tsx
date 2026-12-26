@@ -111,7 +111,7 @@ export function CandidateNotes({
       </div>
 
       {editing ? (
-        <div className="space-y-3 rounded-3xl bg-surface p-4 ring-1 ring-line">
+        <div className="space-y-3 rounded-3xl bg-surface p-4 ring-1 ring-line shadow-card dark:shadow-none">
           <Textarea
             ref={box}
             value={draft}
@@ -144,7 +144,7 @@ export function CandidateNotes({
           </div>
         </div>
       ) : text ? (
-        <div className="rounded-3xl bg-surface px-5 py-4 ring-1 ring-line">
+        <div className="rounded-3xl bg-surface px-5 py-4 ring-1 ring-line shadow-card dark:shadow-none">
           <div
             onDoubleClick={() => edit()}
             title="Double-click to edit"

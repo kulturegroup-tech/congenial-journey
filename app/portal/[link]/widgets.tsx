@@ -11,7 +11,7 @@ import { portalFeedback, portalSignIn, portalSignOut } from "./actions";
 export function SignIn({ link, broken }: { link: string; broken?: boolean }) {
   const [state, action] = useActionState(portalSignIn.bind(null, link), null);
   return (
-    <div className="mx-auto mt-16 max-w-sm rounded-3xl bg-surface p-8 ring-1 ring-line">
+    <div className="mx-auto mt-16 max-w-sm rounded-3xl bg-surface p-8 ring-1 ring-line shadow-card dark:shadow-none">
       <h1 className="font-display text-[34px] leading-tight">Shared CVs</h1>
       {broken ? (
         <p className="mt-2 text-muted">This link doesn&apos;t work. Ask the person who sent it for a new one.</p>
@@ -176,7 +176,7 @@ export function PortalList({ link, view }: { link: string; view: PortalView }) {
           ))}
         </Table>
       ) : (
-        <div className="rounded-3xl bg-surface px-6 py-12 text-center ring-1 ring-line">
+        <div className="rounded-3xl bg-surface px-6 py-12 text-center ring-1 ring-line shadow-card dark:shadow-none">
           <p className="font-medium">Nothing shared with you yet.</p>
           <p className="mt-1 text-[13px] text-muted">CVs we send you for your open roles will show here.</p>
         </div>
