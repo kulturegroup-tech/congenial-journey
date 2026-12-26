@@ -284,7 +284,7 @@ export function IntakeSources({
       {linkedin ? <LinkedinIntake from={from} pdf={pdf} team={team} /> : null}
 
       {items.length ? (
-        <div className="rounded-3xl bg-surface p-4 ring-1 ring-line">
+        <div className="rounded-3xl bg-surface p-4 ring-1 ring-line shadow-card dark:shadow-none">
           <p className="mb-2 text-[13px] text-muted">
             {busy ? `Working on ${items.length} file${items.length === 1 ? "" : "s"}. You can keep using ${BRAND_NAME} in another tab.` : `${done} read${failed ? `, ${failed} couldn't be read` : ""}. Check each one below.`}
           </p>
@@ -578,7 +578,7 @@ export function LinkedinIntake({ from, pdf, team }: { from?: string; pdf?: strin
 
   const m = check?.match;
   return (
-    <section className="rounded-3xl bg-surface p-5 ring-1 ring-line">
+    <section className="rounded-3xl bg-surface p-5 ring-1 ring-line shadow-card dark:shadow-none">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[16px] font-semibold">From LinkedIn</h2>
         <p className="text-[12px] text-muted">You bring the profile in; Intake reads it; you check and add.</p>

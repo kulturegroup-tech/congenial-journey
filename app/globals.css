@@ -41,6 +41,11 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: var(--font-instrument), Georgia, serif;
 
+  /* Card shadow: Apple's store cards. Black turned way down, so cards float instead of looking heavy.
+     Light look only; the dark look turns it off (a black shadow does nothing on dark surfaces). */
+  --shadow-card: 2px 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-card-hover: 2px 4px 16px rgb(0 0 0 / 0.16);
+
   --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.096 24%, 1.106 25.8%, 1.098 28.6%, 1.024 36.1%, 0.998 40.6%, 0.988 45.2%, 1.003 63.3%, 1);
   --ease-quick: cubic-bezier(0.2, 0, 0, 1);
 }
